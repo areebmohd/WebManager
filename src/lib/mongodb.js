@@ -10,9 +10,9 @@ if (!process.env.MONGODB_URI) {
 
 // Custom manual resolver to bypass c-ares DNS resolveSrv bugs on Windows/local networks
 async function getResolvedClient() {
-  const isVercel = process.env.VERCEL === '1';
+  const isCloud = process.env.VERCEL === '1' || process.env.NETLIFY === 'true';
   
-  if (isVercel || !uri.startsWith('mongodb+srv://')) {
+  if (isCloud || !uri.startsWith('mongodb+srv://')) {
     const client = new MongoClient(uri, options);
     await client.connect();
     return client;
