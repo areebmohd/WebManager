@@ -221,11 +221,19 @@ function Workspace({
   const searchBox = useRef(null);
   useEffect(() => {
     function key(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k" && !item) {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k" &&
+        !item &&
+        searchBox.current
+      ) {
         e.preventDefault();
-        searchBox.current?.focus();
+        menu(false);
+        setQuick(false);
+        searchBox.current.focus();
+        searchBox.current.select();
       }
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !item) {
         menu(false);
         setQuick(false);
         search("");
@@ -539,35 +547,46 @@ function Workspace({
           >
             <Menu />
           </button>
-          <div className="crumb">
+          <div className={tab === "storage" ? "crumb no-search" : "crumb"}>
             <PanelLeft /> Workspace <ChevronRight />
             <b>{nav[tab][0]}</b>
           </div>
           {tab !== "storage" && (
-            <div className="search">
-              <Search />
-              <input
-                ref={searchBox}
-                placeholder={
-                  tab === "overview"
-                    ? "Search workspace…"
-                    : "Search " + nav[tab][0].toLowerCase() + "…"
-                }
-                aria-label="Search"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              {query ? (
-                <button aria-label="Clear search" onClick={() => search("")}>
+            <div className="search" role="search">
+              <label>
+                <Search aria-hidden="true" />
+                <input
+                  ref={searchBox}
+                  placeholder={
+                    tab === "overview"
+                      ? "Search workspace…"
+                      : "Search " + nav[tab][0].toLowerCase() + "…"
+                  }
+                  aria-label="Search"
+                  aria-keyshortcuts="Control+K Meta+K"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {!query && <kbd aria-hidden="true">Ctrl K</kbd>}
+              </label>
+              {query && (
+                <button
+                  aria-label="Clear search"
+                  onClick={() => {
+                    search("");
+                    searchBox.current.focus();
+                  }}
+                >
                   <X />
                 </button>
-              ) : (
-                <kbd>Ctrl K</kbd>
               )}
             </div>
           )}
           <button
             className="icon schedule"
+            title="Due now"
             aria-label="Due now"
             onClick={() => go("calendar", "Due now")}
           >

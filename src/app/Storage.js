@@ -121,24 +121,29 @@ export default function Storage({ db, save, edit }) {
       </section>
       <section>
         <h2>Previous CRM contacts</h2>
-        <button className="secondary" disabled={busy} onClick={cloud}>
-          <Cloud /> Find cloud contacts
-        </button>
         <p>
           Review saved contacts individually. The original list stays intact.
         </p>
-        <button
-          className="secondary"
-          onClick={() => {
-            try {
-              contacts(JSON.parse(localStorage.getItem("ashu_leads") || "[]"));
-            } catch {
-              show("Cannot read previous contacts.");
-            }
-          }}
-        >
-          <Contact /> Find browser contacts
-        </button>
+        <div className="buttons">
+          {" "}
+          <button className="secondary" disabled={busy} onClick={cloud}>
+            <Cloud /> Find cloud contacts
+          </button>
+          <button
+            className="secondary"
+            onClick={() => {
+              try {
+                contacts(
+                  JSON.parse(localStorage.getItem("ashu_leads") || "[]"),
+                );
+              } catch {
+                show("Cannot read previous contacts.");
+              }
+            }}
+          >
+            <Contact /> Find browser contacts
+          </button>
+        </div>
       </section>
       <p role="status">{busy ? "Working…" : message}</p>
       {leads.length > 0 && (
