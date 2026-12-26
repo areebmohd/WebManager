@@ -1,33 +1,69 @@
 import { database } from "@/lib/mongodb";
 import { validate } from "@/lib/work";
-import { timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+const lifetime = 7 * 24 * 3600;
 function reply(body, status = 200) {
   return Response.json(body, {
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
 }
-// Owner-initiated transfers only. Never accept legacy unauthenticated sync actions.
+
 export async function POST(request) {
-  const secret = process.env.WEBMANAGER_BACKUP_KEY;
-  if (!secret || secret.length < 32 || !process.env.MONGODB_URI)
-    return reply(
-      {
-        error:
-          "Cloud access is off. Configure MongoDB and the private backup key first.",
-      },
-      503,
-    );
-  const token = Buffer.from(request.headers.get("authorization") || "");
-  const expected = Buffer.from("Bearer " + secret);
-  if (token.length !== expected.length || !timingSafeEqual(token, expected))
-    return reply({ error: "Incorrect backup key." }, 401);
+  if (
+    request.headers.get("x-webmanager") !== "1" ||
+    !request.headers.get("content-type")?.startsWith("application/json") ||
+    request.headers.get("sec-fetch-site") === "cross-site"
+  )
+    return reply({ error: "Invalid request." }, 403);
   const body = await request.json().catch(() => null);
-  if (!["save", "load", "contacts"].includes(body?.action))
+  if (!["login", "logout", "load", "save", "contacts"].includes(body?.action))
     return reply({ error: "Unknown operation." }, 400);
+  if (!process.env.MONGODB_URI)
+    return reply({ error: "MongoDB is not configured." }, 503);
+  const jar = await cookies();
+  const token = jar.get("wm_session")?.value;
+  const unauthorized = () =>
+    reply({ error: "Sign in with your owner key." }, 401);
+  if (!token && body.action !== "login") return unauthorized();
   try {
     const db = await database();
+    const access = db.collection("webmanager_access");
+    if (body.action === "login") {
+      const owner = await access.findOne({ _id: "owner" });
+      if (!owner)
+        return reply({ error: "Owner access has not been configured." }, 503);
+      const key = typeof body.key === "string" ? body.key.trim() : "";
+      if (!timingSafeEqual(Buffer.from(digest(key)), Buffer.from(owner.digest)))
+        return unauthorized();
+      const session = randomBytes(32).toString("base64url");
+      await access.insertOne({
+        _id: digest(session),
+        expires: new Date(Date.now() + lifetime * 1000),
+      });
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(
+        new URL(request.url).hostname,
+      );
+      jar.set("wm_session", session, {
+        httpOnly: true,
+        secure: !local || request.headers.get("x-forwarded-proto") === "https",
+        sameSite: "strict",
+        path: "/",
+        maxAge: lifetime,
+      });
+      return reply({ ok: true });
+    }
+    const id = digest(token);
+    if (body.action === "logout") {
+      await access.deleteOne({ _id: id });
+      jar.delete("wm_session");
+      return reply({ ok: true });
+    }
+    if (!(await access.findOne({ _id: id, expires: { $gt: new Date() } })))
+      return unauthorized();
     if (body.action === "contacts") {
       const contacts = await db
         .collection("leads")
@@ -36,26 +72,59 @@ export async function POST(request) {
       return reply({ contacts });
     }
     const backups = db.collection("webmanager_backups");
-    if (body.action === "save") {
-      const data = validate(body.data);
-      await backups.replaceOne(
-        { _id: "owner" },
-        { data, saved: new Date() },
-        { upsert: true },
+    const conflict = () =>
+      reply(
+        {
+          error:
+            "Newer changes exist on another device. Close the editor to refresh before trying again.",
+        },
+        409,
       );
-      return reply({ ok: true });
+    if (body.action === "save") {
+      let data;
+      try {
+        data = validate(body.data);
+      } catch {
+        return reply({ error: "Invalid workspace." }, 400);
+      }
+      const version = body.revision;
+      if (!Number.isSafeInteger(version) || version < 0)
+        return reply({ error: "Invalid revision." }, 400);
+      const saved = new Date();
+      if (version === 0) {
+        try {
+          await backups.insertOne({ _id: "owner", revision: 1, data, saved });
+        } catch (error) {
+          if (error.code === 11000) return conflict();
+          throw error;
+        }
+      } else {
+        const filter =
+          version === 1
+            ? {
+                _id: "owner",
+                $or: [{ revision: 1 }, { revision: { $exists: false } }],
+              }
+            : { _id: "owner", revision: version };
+        const result = await backups.updateOne(filter, {
+          $set: { data, saved, revision: version + 1 },
+        });
+        if (!result.matchedCount) return conflict();
+      }
+      return reply({ revision: version + 1 });
     }
-    const backup = await backups.findOne({ _id: "owner" });
-    return backup
-      ? reply({ data: backup.data })
-      : reply({ error: "No cloud backup found." }, 404);
+    const current = await backups.findOne({ _id: "owner" });
+    if (!current) return reply({ revision: 0, data: null });
+    const revision = current.revision ?? 1;
+    return reply(
+      body.revision === revision
+        ? { revision }
+        : { data: validate(current.data), revision },
+    );
   } catch {
     return reply(
-      {
-        error:
-          "Transfer failed. Check the database connection and backup format.",
-      },
-      500,
+      { error: "MongoDB is unavailable. Check your connection and retry." },
+      503,
     );
   }
 }

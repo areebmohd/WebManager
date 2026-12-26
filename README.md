@@ -13,17 +13,21 @@ Use Node.js 22 or 24 and run `npm ci` followed by `npm run dev`. Open http://loc
 
 Active projects are those in progress or under client review. Outstanding balances include any recorded project price less project receipts, including proposals. Live maintenance totals reflect monthly fees for live websites. Revenue counts actual receipts.
 
-## Storage and recovery
+## Owner access and storage
 
-Changes save in localStorage on this origin. Anyone using the same browser profile can access them. Clearing browser data deletes local records. Keep private copies from Data & backup. Exports include contact details and payment history in plain JSON. Do not store passwords in notes.
+Set MONGODB_URI in .env.local and run the following once for a **new** database from the repository root.
 
-The initial load reads legacy `ashu_client_work_v1` projects if no current workspace exists. Original records stay untouched. Data & backup can restore version 1 or 2 exports, replacing the workspace after confirmation. Previous CRM contacts can be selected individually from browser storage or the old MongoDB leads collection. No bulk import or messaging happens on launch. Sample mode is temporary.
+    node --env-file=.env.local scripts/setup-owner.mjs
 
-## Optional cloud backup
+The setup command creates a random owner key in the ignored .env.local file if needed, stores its digest in ashu_websites.webmanager_access and sets up expiry for sessions. Existing owners are never reset by this command. Save the WEBMANAGER_BACKUP_KEY value in a password manager. Sign in with that value on each trusted device. Never put either secret in client code or Git. Hosted instances require HTTPS and a server-side MONGODB_URI pointing to the same database. The remote app uses the owner digest from MongoDB.
 
-For manual owner transfers only, configure `MONGODB_URI` and a high-entropy random `WEBMANAGER_BACKUP_KEY` of at least 32 characters in the private server environment. Keep secrets out of Git and client-side environment variables. Use HTTPS when hosted. The backup key grants access to the shared backup and previous CRM contacts. The app never saves it in browser storage.
+The app keeps a seven-day HTTP-only session. Sign out when finished. On an Atlas SRV/TXT DNS refusal the Node process retries using Cloudflare and Google DNS. System network settings stay unchanged.
 
-Cloud saving replaces the single owner snapshot in `ashu_websites.webmanager_backups`. Restoring replaces local records after confirmation. There is no automatic cross-device sync. Previous collections remain unchanged. Without both environment variables cloud access is disabled. This is a single-owner tool, not a hosted multi-user CRM.
+Changes save to the owner document in webmanager_backups. Revisions protect against concurrent overwrites. Active tabs refresh every 30 seconds and on focus, except while editing or exploring samples. If an edit conflicts, copy your changes, close the editor, refresh and reapply. A working connection is required to save. There is no offline queue.
+
+## Migration and recovery
+
+In Data & backup, use Import browser data once in the original browser profile and origin to bring an earlier local workspace into MongoDB. Download a private export before importing. File restores (v1 or v2) and local imports require confirmation and replace the shared workspace on all devices. Existing browser records and previous CRM leads are left intact. Prior contacts can be imported individually. Sample mode is temporary.
 
 ## Checks
 

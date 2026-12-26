@@ -45,13 +45,18 @@ export default function Editor({ item, db, save, close, edit }) {
     if (!dirty || confirm("Discard unsaved changes?")) edit(k, data);
   }
   function cancel() {
+    if (saving) return;
     if (!dirty || confirm("Discard unsaved changes?")) close();
   }
-  function commit(rows) {
+  const [saving, setSaving] = useState(false);
+  async function commit(rows) {
+    if (saving) return;
+    setSaving(true);
     try {
-      save({ ...db, [key]: rows });
+      await save({ ...db, [key]: rows });
       close();
     } catch (err) {
+      setSaving(false);
       setError(err.message);
     }
   }
@@ -91,7 +96,7 @@ export default function Editor({ item, db, save, close, edit }) {
         cancel();
       }}
     >
-      <form onSubmit={submit} onChange={() => setDirty(true)}>
+      <form inert={saving} onSubmit={submit} onChange={() => setDirty(true)}>
         <header>
           <h2 id="dialog-title">
             {r.id ? "Edit" : key === "payments" ? "Record" : "New"} {title}
@@ -306,7 +311,9 @@ export default function Editor({ item, db, save, close, edit }) {
           <button type="button" className="secondary" onClick={cancel}>
             Cancel
           </button>
-          <button className="primary">Save {title}</button>
+          <button className="primary">
+            {saving ? "Saving?" : "Save " + title}
+          </button>
         </footer>
       </form>
     </dialog>

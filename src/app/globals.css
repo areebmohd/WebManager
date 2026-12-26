@@ -1091,3 +1091,36 @@ textarea {
     max-width: 60%;
   }
 }
+
+.signin {
+  max-width: 430px;
+  padding: 10vh 0;
+}
+.signin section {
+  padding: 32px;
+  box-shadow: 0 14px 50px #16223c0b;
+}
+.signin .brand {
+  padding: 0;
+  margin-bottom: 32px;
+}
+.signin h1 {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+.signin label,
+.signin .primary {
+  display: block;
+  width: 100%;
+  margin: 22px 0 0;
+}
+.signin .primary {
+  display: flex;
+}
+.signin [role="alert"] {
+  margin-top: 14px;
+}
+form[inert] {
+  opacity: 0.65;
+  cursor: wait;
+}

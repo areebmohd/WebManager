@@ -26,8 +26,6 @@ import {
 } from "lucide-react";
 import {
   validate,
-  migrate,
-  storageKey,
   stages,
   status,
   now,
@@ -40,6 +38,7 @@ import {
   demo,
 } from "../lib/work";
 import Editor from "./Editor";
+import CloudWorkspace from "./Cloud";
 import Storage from "./Storage";
 const nav = {
   overview: ["Overview", LayoutDashboard],
@@ -78,22 +77,6 @@ const palette = [
   "#94a3b8",
   "#475569",
 ];
-function load() {
-  try {
-    const raw = localStorage.getItem(storageKey);
-    const db = raw
-      ? validate(JSON.parse(raw))
-      : migrate({
-          version: 1,
-          projects: JSON.parse(
-            localStorage.getItem("ashu_client_work_v1") || "[]",
-          ),
-        });
-    return { raw, db };
-  } catch {
-    return { failed: true };
-  }
-}
 function Avatar({ name }) {
   return (
     <span className={"avatar a" + (name.charCodeAt(0) % 5)}>
@@ -219,22 +202,17 @@ function Breakdown({ projects, go }) {
   );
 }
 export default function Home() {
-  const [store, setStore] = useState(null);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setStore(load()));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  if (!store) return <main>Opening WebManager…</main>;
-  if (store.failed)
-    return (
-      <main>
-        Browser storage is unavailable or contains unreadable data. Your records
-        have been left untouched.
-      </main>
-    );
-  return <Workspace store={store} setStore={setStore} />;
+  return <CloudWorkspace Content={Workspace} />;
 }
-function Workspace({ store, setStore }) {
+function Workspace({
+  store,
+  save: push,
+  lock,
+  logout,
+  status: cloudStatus,
+  refresh,
+  notice,
+}) {
   const [sample, setSample] = useState(null);
   const db = sample || store.db;
   const [tab, setTab] = useState("overview");
@@ -265,19 +243,17 @@ function Workspace({ store, setStore }) {
       window.removeEventListener("keydown", key);
     };
   }, [item]);
-  function save(data) {
-    const next = validate(data);
+  useEffect(() => {
+    lock(Boolean(item || sample));
+  }, [item, sample, lock]);
+  async function save(data) {
     if (sample) {
-      setSample(next);
+      setSample(validate(data));
       return;
     }
-    if (store.raw !== localStorage.getItem(storageKey))
-      throw Error(
-        "Another tab changed your records. Reload to see the latest version.",
-      );
-    const raw = JSON.stringify(next);
-    localStorage.setItem(storageKey, raw);
-    setStore({ raw, db: next });
+    if (item && item.revision !== store.revision)
+      throw Error("Changes arrived from another device. Reopen this record.");
+    await push(data);
   }
   function go(key, value = "") {
     setTab(key);
@@ -305,7 +281,7 @@ function Workspace({ store, setStore }) {
       key = "clients";
       row = undefined;
     }
-    setItem({ key, row });
+    setItem({ key, row, revision: store.revision });
   }
   const client = (id) => db.clients.find((c) => c.id === id);
   const project = (id) => db.projects.find((p) => p.id === id);
@@ -422,9 +398,9 @@ function Workspace({ store, setStore }) {
             aria-label={"Toggle " + name}
             aria-pressed={r.done}
             className="tick"
-            onClick={() => {
+            onClick={async () => {
               try {
-                save({
+                await save({
                   ...db,
                   tasks: db.tasks.map((t) =>
                     t.id === r.id ? { ...r, done: !t.done } : t,
@@ -566,11 +542,14 @@ function Workspace({ store, setStore }) {
                 ? "Explore sample data"
                 : "Manage backups"}
           </button>
+          <button disabled={cloudStatus === "Saving?"} onClick={logout}>
+            Sign out
+          </button>
           <div className="profile">
             <span className="avatar">AW</span>
             <span>
               Ashu Websites
-              <small>{sample ? "Sample workspace" : "Local workspace"}</small>
+              <small>{sample ? "Sample workspace" : cloudStatus}</small>
             </span>
           </div>
         </div>
@@ -621,6 +600,19 @@ function Workspace({ store, setStore }) {
           </button>
         </div>
         <main>
+          {notice}
+          {!sample && cloudStatus === "Refresh needed" && (
+            <div className="banner">
+              Check for changes before retrying.
+              <button onClick={refresh}>Refresh</button>
+            </div>
+          )}
+          {!sample && !store.revision && tab === "overview" && (
+            <div className="banner">
+              New cloud workspace. Already have local projects?
+              <button onClick={() => go("storage")}>Import browser data</button>
+            </div>
+          )}
           {sample && (
             <div className="banner">
               Sample data · changes are temporary

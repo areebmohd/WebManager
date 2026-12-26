@@ -1,9 +1,9 @@
-import { useState, useRef } from "react";
+import { request, previousWorkspace } from "./Cloud";
+import { useState } from "react";
 import { Download, Upload, Cloud, Contact } from "lucide-react";
 import { migrate } from "../lib/work";
 
 export default function Storage({ db, save, edit }) {
-  const secret = useRef(null);
   const [message, show] = useState("");
   const [busy, setBusy] = useState(false);
   const [leads, setLeads] = useState([]);
@@ -18,11 +18,11 @@ export default function Storage({ db, save, edit }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  function restore(data) {
+  async function restore(data) {
     const next = migrate(data);
     if (
       confirm(
-        "Replace local records with " +
+        "Replace the shared cloud workspace on all devices with " +
           next.clients.length +
           " clients, " +
           next.projects.length +
@@ -33,7 +33,7 @@ export default function Storage({ db, save, edit }) {
           " payments? Download a backup first.",
       )
     ) {
-      save(next);
+      await save(next);
       show("Workspace restored.");
     }
   }
@@ -47,31 +47,11 @@ export default function Storage({ db, save, edit }) {
         " contacts found. Select a contact to review it before saving.",
     );
   }
-  async function cloud(action) {
-    if (
-      action === "save" &&
-      !confirm("Replace the existing private cloud backup with this workspace?")
-    )
-      return;
+  async function cloud() {
     setBusy(true);
     show("");
     try {
-      const response = await fetch("/api/sync", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + secret.current.value,
-        },
-        body: JSON.stringify({
-          action,
-          data: action === "save" ? db : undefined,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw Error(result.error);
-      if (action === "save") show("Saved to MongoDB.");
-      if (action === "load") restore(result.data);
-      if (action === "contacts") contacts(result.contacts);
+      contacts((await request("contacts")).contacts);
     } catch (err) {
       show(err.message);
     } finally {
@@ -86,11 +66,10 @@ export default function Storage({ db, save, edit }) {
   return (
     <div className="storage">
       <section>
-        <h2>Local workspace</h2>
+        <h2>Workspace backup</h2>
         <p>
-          Changes save in this browser on this device. Download a private copy
-          before switching devices or clearing browser data. Restoring replaces
-          local records.
+          Saved changes sync to MongoDB. Restoring a file replaces the shared
+          workspace on every device. Download a private backup first.
         </p>
         <div className="buttons">
           <button className="primary" onClick={download}>
@@ -106,7 +85,7 @@ export default function Storage({ db, save, edit }) {
                 e.target.value = "";
                 if (file)
                   try {
-                    restore(JSON.parse(await file.text()));
+                    await restore(JSON.parse(await file.text()));
                   } catch (err) {
                     show("Restore failed. " + err.message);
                   }
@@ -116,41 +95,35 @@ export default function Storage({ db, save, edit }) {
         </div>
       </section>
       <section>
-        <h2>Private cloud backup</h2>
+        <h2>Previous browser workspace</h2>
         <p>
-          Optional manual transfers require MongoDB and an owner key configured
-          on the server. The key stays in this form until you leave.
+          Import projects from the old local version on this device. The
+          original data stays in this browser.
         </p>
-        <label>
-          Backup key
-          <input type="password" ref={secret} autoComplete="off" />
-        </label>
-        <div className="buttons">
-          <button
-            disabled={busy}
-            className="secondary"
-            onClick={() => cloud("save")}
-          >
-            <Cloud /> Save to cloud
-          </button>
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => cloud("load")}
-          >
-            Restore cloud copy
-          </button>
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => cloud("contacts")}
-          >
-            Find cloud contacts
-          </button>
-        </div>
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={async () => {
+            try {
+              const previous = previousWorkspace();
+              if (!previous?.clients.length) {
+                show("No previous clients found in this browser.");
+                return;
+              }
+              await restore(previous);
+            } catch (err) {
+              show(err.message);
+            }
+          }}
+        >
+          Import browser data
+        </button>
       </section>
       <section>
         <h2>Previous CRM contacts</h2>
+        <button className="secondary" disabled={busy} onClick={cloud}>
+          <Cloud /> Find cloud contacts
+        </button>
         <p>
           Review saved contacts individually. The original list stays intact.
         </p>
