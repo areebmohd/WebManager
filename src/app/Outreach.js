@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import {
   ContactRound,
-  FilePenLine,
   MapPin,
   FileUp,
   MessageCircle,
@@ -423,154 +422,140 @@ export default function Outreach({
           )}
         </section>
       ) : (
-        <div className="sales-grid">
-          <section className="template-panel">
-            <h2>
-              <FilePenLine />
-              Message template
-            </h2>
-            <label>
-              Message
-              <textarea
-                rows={9}
-                maxLength={1500}
-                placeholder="Type your WhatsApp message here"
-                value={draft}
-                onBlur={() => flush()}
-                onChange={(e) => setDraft(e.target.value)}
-              />
-            </label>
-            <p className="template-hint">
-              <span className="full-hint">
-                Use {"{name}"} to insert the contact&apos;s name.
-              </span>
-              <span className="short-hint">{"{name}"} inserts the name.</span>{" "}
-              <span role="status">
-                {guest ? (
-                  "Sign in to save."
-                ) : draftStatus === "Changes save automatically." ? (
-                  <>
-                    <span className="full-hint">{draftStatus}</span>
-                    <span className="short-hint">Autosave on.</span>
-                  </>
-                ) : (
-                  draftStatus
-                )}
-              </span>
-            </p>
-          </section>
-          <section>
-            <h2>
-              <MessageCircle />
-              WhatsApp sender
-            </h2>
-            {guest ? (
-              <button className="secondary" onClick={signIn}>
-                Sign in to select a contact
-              </button>
-            ) : (
-              <>
-                <label>
-                  Recipient
-                  <select
-                    value={lead?.id || ""}
+        <section className="template-panel">
+          <h2>
+            <MessageCircle />
+            WhatsApp sender
+          </h2>
+          {guest ? (
+            <button className="secondary" onClick={signIn}>
+              Sign in to select a contact
+            </button>
+          ) : (
+            <>
+              <label>
+                Recipient
+                <select
+                  value={lead?.id || ""}
+                  disabled={busy}
+                  onChange={(e) => {
+                    pick(e.target.value);
+                    tell("");
+                  }}
+                >
+                  <option value="">Choose a contact</option>
+                  {matches.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} (+{l.phone})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!matches.length && (
+                <p>
+                  {term
+                    ? "No contacts match the search."
+                    : "Save a contact on the scraper page to get started."}
+                </p>
+              )}
+            </>
+          )}
+          <label>
+            Message template
+            <textarea
+              rows={6}
+              maxLength={1500}
+              placeholder="Type your WhatsApp message here"
+              value={draft}
+              onBlur={() => flush()}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </label>
+          <p className="template-hint">
+            <span className="full-hint">
+              Use {"{name}"} to insert the contact&apos;s name.
+            </span>
+            <span className="short-hint">{"{name}"} inserts the name.</span>{" "}
+            <span role="status">
+              {guest ? (
+                "Sign in to save."
+              ) : draftStatus === "Changes save automatically." ? (
+                <>
+                  <span className="full-hint">{draftStatus}</span>
+                  <span className="short-hint">Autosave on.</span>
+                </>
+              ) : (
+                draftStatus
+              )}
+            </span>
+          </p>
+          {lead && (
+            <>
+              <label>
+                Outreach status
+                <select
+                  disabled={busy}
+                  value={lead.outcome}
+                  onChange={(e) =>
+                    update({
+                      outcome: e.target.value,
+                      ...(e.target.value === "Sent" ? { sent: now() } : {}),
+                      ...(["Do not contact", "Not interested"].includes(
+                        e.target.value,
+                      )
+                        ? { consent: false }
+                        : {}),
+                    })
+                  }
+                >
+                  {outcomes.map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </select>
+              </label>
+              {!["Do not contact", "Not interested"].includes(lead.outcome) && (
+                <label className="lead-check">
+                  <input
+                    type="checkbox"
+                    checked={lead.consent}
                     disabled={busy}
-                    onChange={(e) => {
-                      pick(e.target.value);
-                      tell("");
-                    }}
-                  >
-                    <option value="">Choose a contact</option>
-                    {matches.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name} (+{l.phone})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(e) => update({ consent: e.target.checked })}
+                  />
+                  Agreed to receive WhatsApp messages
                 </label>
-                {!matches.length && (
-                  <p>
-                    {term
-                      ? "No contacts match the search."
-                      : "Save a contact on the scraper page to get started."}
-                  </p>
-                )}
-                {lead && (
-                  <>
-                    <label>
-                      Outreach status
-                      <select
-                        disabled={busy}
-                        value={lead.outcome}
-                        onChange={(e) =>
-                          update({
-                            outcome: e.target.value,
-                            ...(e.target.value === "Sent"
-                              ? { sent: now() }
-                              : {}),
-                            ...(["Do not contact", "Not interested"].includes(
-                              e.target.value,
-                            )
-                              ? { consent: false }
-                              : {}),
-                          })
-                        }
-                      >
-                        {outcomes.map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </select>
-                    </label>
-                    {!["Do not contact", "Not interested"].includes(
-                      lead.outcome,
-                    ) && (
-                      <label className="lead-check">
-                        <input
-                          type="checkbox"
-                          checked={lead.consent}
-                          disabled={busy}
-                          onChange={(e) =>
-                            update({ consent: e.target.checked })
-                          }
-                        />
-                        Agreed to receive WhatsApp messages
-                      </label>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-            <div className="message-preview">
-              {message || "Type a message to preview it here."}
-            </div>
-            {link && !busy ? (
-              <>
-                <a
-                  className="primary whatsapp"
-                  href={link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <MessageCircle />
-                  Open WhatsApp
-                </a>
-                <p>Send in WhatsApp, then mark the message as sent.</p>
-                <button
-                  className="secondary"
-                  onClick={() => update({ outcome: "Sent", sent: now() })}
-                >
-                  Mark sent
-                </button>
-              </>
-            ) : (
-              <p>
-                {lead
-                  ? "Enter a message and check permission and contact status."
-                  : "Select a recipient to preview a personalised message."}
-              </p>
-            )}
-          </section>
-        </div>
+              )}
+            </>
+          )}
+          <div className="message-preview">
+            {message || "Type a message to preview it here."}
+          </div>
+          {link && !busy ? (
+            <>
+              <a
+                className="primary whatsapp"
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageCircle />
+                Open WhatsApp
+              </a>
+              <p>Send in WhatsApp, then mark the message as sent.</p>
+              <button
+                className="secondary"
+                onClick={() => update({ outcome: "Sent", sent: now() })}
+              >
+                Mark sent
+              </button>
+            </>
+          ) : (
+            <p>
+              {lead
+                ? "Enter a message and check permission and contact status."
+                : "Select a recipient to preview a personalised message."}
+            </p>
+          )}
+        </section>
       )}
     </div>
   );
