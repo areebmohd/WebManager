@@ -1,11 +1,11 @@
-import { request, previousWorkspace } from "./Cloud";
+import { previousWorkspace } from "./Cloud";
 import { useState } from "react";
-import { Download, Upload, Cloud, Contact } from "lucide-react";
+import { Download, Upload, Contact } from "lucide-react";
 import { migrate } from "../lib/work";
 
 export default function Storage({ db, save, edit }) {
   const [message, show] = useState("");
-  const [busy, setBusy] = useState(false);
+
   const [leads, setLeads] = useState([]);
   const [query, setQuery] = useState("");
   function download() {
@@ -46,17 +46,6 @@ export default function Storage({ db, save, edit }) {
       clean.length +
         " contacts found. Select a contact to review it before saving.",
     );
-  }
-  async function cloud() {
-    setBusy(true);
-    show("");
-    try {
-      contacts((await request("contacts")).contacts);
-    } catch (err) {
-      show(err.message);
-    } finally {
-      setBusy(false);
-    }
   }
   const matches = leads
     .filter((l) =>
@@ -102,7 +91,7 @@ export default function Storage({ db, save, edit }) {
         </p>
         <button
           className="secondary"
-          disabled={busy}
+
           onClick={async () => {
             try {
               const previous = previousWorkspace();
@@ -126,9 +115,6 @@ export default function Storage({ db, save, edit }) {
         </p>
         <div className="buttons">
           {" "}
-          <button className="secondary" disabled={busy} onClick={cloud}>
-            <Cloud /> Find cloud contacts
-          </button>
           <button
             className="secondary"
             onClick={() => {
@@ -145,7 +131,7 @@ export default function Storage({ db, save, edit }) {
           </button>
         </div>
       </section>
-      <p role="status">{busy ? "Working…" : message}</p>
+      <p role="status">{message}</p>
       {leads.length > 0 && (
         <section>
           <input

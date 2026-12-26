@@ -218,6 +218,7 @@ function Workspace({
   notice,
 }) {
   const db = store.db;
+  const [draft, setDraft] = useState("");
   const [leadId, pickLead] = useState("");
   const [tab, setTab] = useState("overview");
   const [query, search] = useState("");
@@ -794,6 +795,8 @@ function Workspace({
                 edit,
                 term,
                 go,
+                draft,
+                setDraft,
                 id: leadId,
                 pick: pickLead,
               }}
@@ -812,7 +815,7 @@ function Workspace({
                   ],
                   [
                     "Previous CRM contacts",
-                    "Review and import contacts from the previous CRM.",
+                    "Review previous contacts stored in this browser.",
                   ],
                 ].map(([title, description]) => (
                   <section key={title}>

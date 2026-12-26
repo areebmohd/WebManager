@@ -73,16 +73,6 @@ const siteUrl = optional.refine(
 const base = { id: required, notes: optional };
 const schema = z.object({
   version: z.literal(2),
-  templates: z
-    .array(
-      z.object({
-        id: required,
-        name: required.max(80),
-        body: required.max(1500),
-      }),
-    )
-    .default([]),
-  template: text.max(1500).default(""),
   leads: z
     .array(
       z.object({
@@ -150,10 +140,6 @@ export function validate(data) {
   const result = schema.safeParse(data);
   if (!result.success) throw Error(result.error.issues[0].message);
   const db = result.data;
-  if (!db.templates.length && db.template)
-    db.templates = [{ id: "original", name: "My template", body: db.template }];
-  if (new Set(db.templates.map((t) => t.id)).size !== db.templates.length)
-    throw Error("Duplicate template ID.");
   for (const key of collections)
     if (new Set(db[key].map((x) => x.id)).size !== db[key].length)
       throw Error("Duplicate record ID.");

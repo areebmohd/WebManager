@@ -51,11 +51,10 @@ test("old backups open without leads and duplicate lead numbers are rejected", (
   const lead = { id: "lead", name: "Name", phone: "9876543210" };
   const saved = validate({ ...db, leads: [lead], template: "Hi {name}" });
   assert.equal(saved.leads[0].consent, false);
-  assert.equal(saved.template, "Hi {name}");
-  assert.equal(saved.templates[0].body, "Hi {name}");
-  assert.deepEqual(
-    validate({ ...saved, templates: [], template: "" }).templates,
-    [],
+  assert.equal("template" in saved, false);
+  assert.equal(
+    "templates" in validate({ ...saved, templates: [{ name: "old" }] }),
+    false,
   );
   assert.throws(() =>
     validate({

@@ -1534,15 +1534,13 @@ aside {
 }
 .contacts header,
 .contact-filters,
-.template-actions,
 .contact-actions {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
-.contacts header,
-.template-actions {
+.contacts header {
   justify-content: space-between;
 }
 .contact-filters select {
@@ -1582,9 +1580,7 @@ aside {
 .contact-actions svg {
   width: 15px;
 }
-.template-actions .primary {
-  margin-left: auto;
-}
+
 .review-contacts {
   display: grid;
   gap: 10px;

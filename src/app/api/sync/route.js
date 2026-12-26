@@ -23,11 +23,7 @@ export async function POST(request) {
   )
     return reply({ error: "Invalid request." }, 403);
   const body = await request.json().catch(() => null);
-  if (
-    !["login", "logout", "load", "save", "contacts", "directory"].includes(
-      body?.action,
-    )
-  )
+  if (!["login", "logout", "load", "save", "directory"].includes(body?.action))
     return reply({ error: "Unknown operation." }, 400);
   if (!process.env.MONGODB_URI)
     return reply({ error: "MongoDB is not configured." }, 503);
@@ -106,13 +102,6 @@ export async function POST(request) {
           503,
         );
       }
-    }
-    if (body.action === "contacts") {
-      const contacts = await db
-        .collection("leads")
-        .find({}, { projection: { name: 1, phone: 1, _id: 0 } })
-        .toArray();
-      return reply({ contacts });
     }
     const backups = db.collection("webmanager_backups");
     const conflict = () =>

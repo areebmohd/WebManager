@@ -12,9 +12,9 @@ import { request } from "./Cloud";
 import { draftLink, uniqueContacts, outcomes, phoneNumber } from "../lib/leads";
 import { newId, now } from "../lib/work";
 
-const defaultDraft =
-  "Hi {name}, thanks for your interest in Academic Website. Would you like a short walkthrough of the coaching portal? I can show how attendance, fees and timetables work.";
 export default function Outreach({
+  draft,
+  setDraft,
   id,
   pick,
   tab,
@@ -36,53 +36,7 @@ export default function Outreach({
 
   const [filter, filterBy] = useState("");
 
-  const [templateId, setTemplateId] = useState(db.templates[0]?.id || "");
-  const [title, setTitle] = useState(db.templates[0]?.name || "");
-  const [draft, setDraft] = useState(db.templates[0]?.body || defaultDraft);
   const [origin, setOrigin] = useState("");
-  function chooseTemplate(value) {
-    const t = db.templates.find((x) => x.id === value);
-    setTemplateId(value);
-    setDraft(t?.body || "");
-    setTitle(t?.name || "");
-    tell("");
-  }
-  function saveTemplate(e) {
-    e.preventDefault();
-    run(async () => {
-      const entry = {
-        id: templateId || newId(),
-        name: title.trim(),
-        body: draft.trim(),
-      };
-      if (!entry.name || !entry.body)
-        throw Error("Enter a template name and message.");
-      if (
-        db.templates.some(
-          (t) =>
-            t.id !== entry.id &&
-            t.name.toLowerCase() === entry.name.toLowerCase(),
-        )
-      )
-        throw Error("Choose a different template name.");
-      const templates = [
-        entry,
-        ...db.templates.filter((t) => t.id !== entry.id),
-      ];
-      await save({ ...db, templates, template: entry.body });
-      setTemplateId(entry.id);
-      tell("Template saved.");
-    });
-  }
-  function removeTemplate() {
-    run(async () => {
-      if (!confirm("Delete this template?")) return;
-      const templates = db.templates.filter((t) => t.id !== templateId);
-      await save({ ...db, templates, template: templates[0]?.body || "" });
-      chooseTemplate(templates[0]?.id || "");
-      tell("Template deleted.");
-    });
-  }
   function sourceType(l) {
     return /^(Google Maps|OpenStreetMap)/.test(l.source)
       ? "Scraped"
@@ -325,23 +279,6 @@ export default function Outreach({
               Use Name and Phone columns for CSV. Indian numbers default to +91.
               Include + and the country code for other numbers.
             </p>
-            <button
-              className="link"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  review([]);
-                  inspect(
-                    (await request("contacts")).contacts.map((c) => ({
-                      ...c,
-                      source: "Previous CRM",
-                    })),
-                  );
-                })
-              }
-            >
-              Review previous CRM contacts
-            </button>
           </section>
         </div>
       )}
@@ -486,75 +423,24 @@ export default function Outreach({
       ) : (
         <div className="sales-grid">
           <section>
-            <header>
-              <h2>
-                <FilePenLine />
-                Message templates
-              </h2>
-              <button
-                className="link"
-                disabled={busy}
-                onClick={() => chooseTemplate("")}
-              >
-                New template
-              </button>
-            </header>
-            {!!db.templates.length && (
-              <label>
-                Saved templates
-                <select
-                  disabled={busy}
-                  value={templateId}
-                  onChange={(e) => chooseTemplate(e.target.value)}
-                >
-                  <option value="">New template</option>
-                  {db.templates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <form onSubmit={saveTemplate}>
-              <label>
-                Template name
-                <input
-                  required={!guest}
-                  maxLength={80}
-                  placeholder="Portal introduction"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </label>
-              <label>
-                Message
-                <textarea
-                  required={!guest}
-                  rows={7}
-                  maxLength={1500}
-                  placeholder="Hi {name}, ..."
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                />
-              </label>
-              <p>Use {"{name}"} to personalise the message for each contact.</p>
-              <div className="template-actions">
-                {templateId && (
-                  <button
-                    type="button"
-                    className="delete"
-                    disabled={busy}
-                    onClick={removeTemplate}
-                  >
-                    Delete
-                  </button>
-                )}
-                <button className="primary" disabled={busy}>
-                  Save template
-                </button>
-              </div>
-            </form>
+            <h2>
+              <FilePenLine />
+              Message template
+            </h2>
+            <label>
+              Message
+              <textarea
+                rows={9}
+                maxLength={1500}
+                placeholder="Type your WhatsApp message here"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            </label>
+            <p>
+              Use {"{name}"} to insert the contact&apos;s name. Your message
+              stays here until you refresh or sign out.
+            </p>
           </section>
           <section>
             <h2>
@@ -638,7 +524,7 @@ export default function Outreach({
               </>
             )}
             <div className="message-preview">
-              {message || "Write a message or choose a saved template."}
+              {message || "Type a message to preview it here."}
             </div>
             {link && !busy ? (
               <>
@@ -662,7 +548,7 @@ export default function Outreach({
             ) : (
               <p>
                 {lead
-                  ? "Check the message, permission and contact status before sending."
+                  ? "Enter a message and check permission and contact status."
                   : "Select a recipient to preview a personalised message."}
               </p>
             )}

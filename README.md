@@ -27,7 +27,7 @@ Changes save to the owner document in webmanager_backups. Revisions protect agai
 
 ## Migration and recovery
 
-In Data & backup, use Import browser data once in the original browser profile and origin to bring an earlier local workspace into MongoDB. Download a private export before importing. File restores (v1 or v2) and local imports require confirmation and replace the shared workspace on all devices. Existing browser records and previous CRM leads are left intact. Prior contacts can be imported individually.
+In Data & backup, use Import browser data once in the original browser profile and origin to bring an earlier local workspace into MongoDB. Download a private export before importing. File restores (v1 or v2) and local imports require confirmation and replace the shared workspace on all devices. Existing browser records stay on the device.
 
 ## Checks
 
@@ -35,10 +35,10 @@ Run `npm test`, `npm run lint` and `npm run build` before publishing.
 
 ## Sales
 
-After signing in, use Contact scraper to search an Indian city and category or import a CSV, vCard, saved HTML page or previous CRM list. Review the results before saving. The local file limit is 2 MB. Only selected records are saved to the workspace. National ten-digit numbers default to India. Check international prefixes and extracted names before use.
+After signing in, use Contact scraper to search an Indian city and category or import a CSV, vCard, saved HTML page. Review the results before saving. The local file limit is 2 MB. Only selected records are saved to the workspace. National ten-digit numbers default to India. Check international prefixes and extracted names before use.
 
 Google Maps is the only search source. The signed-in scan uses puppeteer-core with installed Chrome locally or packaged Chromium on Vercel. Choose a locality and category, then 2, 5 or 10 scrolls. Type a business category. All businesses are included by default. Filter by a listed or missing website based on the public listing. No business websites are visited.
 
 Use Contact scraper > New contact for a prospect or Clients > New client for an existing customer. The WhatsApp shortcut in Clients opens an empty chat using the saved number.
 
-WhatsApp outreach opens an individual draft after permission is recorded. Send in WhatsApp and update the outcome manually. Save multiple named templates with {name}, select a recipient and review the personalised draft. Converting a lead moves it to Clients. Leads and the shared template are part of the workspace backup.
+WhatsApp outreach opens an individual draft after permission is recorded. Send in WhatsApp and update the outcome manually. Type a message once, optionally use {name}, and choose a recipient. The message stays in memory until refresh or sign-out. Converting a lead moves it to Clients. Backups include leads and exclude message drafts.
