@@ -35,6 +35,7 @@ import {
   sum,
   schedule,
 } from "../lib/work";
+import { clientChat } from "../lib/leads";
 import Editor from "./Editor";
 import CloudWorkspace from "./Cloud";
 import Storage from "./Storage";
@@ -378,6 +379,7 @@ function Workspace({
   function record(k, r) {
     const p = r.projectId ? project(r.projectId) : null;
     const name = r.name || r.site || r.title || p?.site;
+    const chat = k === "clients" && clientChat(r.phone);
     let detail, tag, extra;
     if (k === "clients") {
       detail =
@@ -458,6 +460,19 @@ function Workspace({
           <span className="amount">{extra}</span>
           <ChevronRight />
         </button>
+        {chat && (
+          <a
+            className="client-chat"
+            href={chat}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open WhatsApp chat"
+            aria-label={"WhatsApp " + name}
+          >
+            <MessageCircle aria-hidden="true" />
+            <span>WhatsApp</span>
+          </a>
+        )}
         {k === "clients" && (
           <button
             className="icon"

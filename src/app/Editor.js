@@ -14,7 +14,7 @@ import {
 } from "../lib/work";
 
 const labels = {
-  leads: "lead",
+  leads: "contact",
   clients: "client",
   projects: "project",
   tasks: "task",

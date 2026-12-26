@@ -37,8 +37,8 @@ Run `npm test`, `npm run lint` and `npm run build` before publishing.
 
 After signing in, use Contact scraper to search an Indian city and category or import a CSV, vCard, saved HTML page or previous CRM list. Review the results before saving. The local file limit is 2 MB. Only selected records are saved to the workspace. National ten-digit numbers default to India. Check international prefixes and extracted names before use.
 
-Google Maps is the default source. The signed-in scan uses puppeteer-core with installed Chrome locally or packaged Chromium on Vercel. Choose a locality and category, then 2, 5 or 10 scrolls. Type a business category. All businesses are included by default. Filter by a listed or missing website based on the public listing. No business websites are visited. If Maps does not return readable cards, choose OpenStreetMap manually.
+Google Maps is the only search source. The signed-in scan uses puppeteer-core with installed Chrome locally or packaged Chromium on Vercel. Choose a locality and category, then 2, 5 or 10 scrolls. Type a business category. All businesses are included by default. Filter by a listed or missing website based on the public listing. No business websites are visited.
 
-OpenStreetMap searches send the city to Nominatim and a geographic area and category to Overpass (overpass-api.de with private.coffee and maps.mail.ru fallbacks). Results depend on published OpenStreetMap phone tags. This is a manual lookup limited to 500 listings and 100 numbers, with a 10-second cooldown and a day of caching. Map data copyright OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright.
+Use Contact scraper > New contact for a prospect or Clients > New client for an existing customer. The WhatsApp shortcut in Clients opens an empty chat using the saved number.
 
 WhatsApp outreach opens an individual draft after permission is recorded. Send in WhatsApp and update the outcome manually. Save multiple named templates with {name}, select a recipient and review the personalised draft. Converting a lead moves it to Clients. Leads and the shared template are part of the workspace backup.

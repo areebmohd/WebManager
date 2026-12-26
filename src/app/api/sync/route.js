@@ -1,5 +1,4 @@
 import { googleMaps } from "@/lib/googleMaps";
-import { directory } from "@/lib/directory";
 import { database } from "@/lib/mongodb";
 import { validate } from "@/lib/work";
 import { cookies } from "next/headers";
@@ -96,22 +95,13 @@ export async function POST(request) {
       return unauthorized();
     if (body.action === "directory") {
       try {
-        if (body.source === "google")
-          return reply(await googleMaps(db, body, request.signal));
-        return reply({
-          contacts: await directory(db, body.city, body.category, body.website),
-        });
+        return reply(await googleMaps(db, body, request.signal));
       } catch (error) {
         return reply(
           {
-            error:
-              /^(Google Maps |City |Choose |Wait |Please wait|Map service |Incomplete map)/.test(
-                error.message,
-              )
-                ? error.message
-                : body.source === "google"
-                  ? "Google Maps could not load. Try a shorter scan or another source."
-                  : "Directory unavailable. Try again later or import a file.",
+            error: /^(Google Maps |Choose |Please wait)/.test(error.message)
+              ? error.message
+              : "Google Maps could not load. Try a shorter scan or import a file.",
           },
           503,
         );

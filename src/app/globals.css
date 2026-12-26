@@ -625,6 +625,27 @@ strong {
 .amount {
   font-size: 12px;
 }
+.client-chat {
+  flex: none;
+  gap: 6px;
+  min-width: 36px;
+  min-height: 38px;
+  color: #47d9ae;
+  font-size: 12px;
+  border-radius: 9px;
+}
+.client-chat:hover {
+  color: #77edc9;
+  background: #10b98115;
+}
+@media (max-width: 820px) {
+  .client-chat span {
+    display: none;
+  }
+  .clients .entry {
+    gap: 4px;
+  }
+}
 .entry {
   border-top: 1px solid var(--line);
 }

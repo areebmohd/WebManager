@@ -61,7 +61,7 @@ export async function scanMaps(options, signal) {
   const browser = await launch().catch((e) => {
     console.error("Maps launch failed", e.message.slice(0, 200));
     throw Error(
-      "Google Maps browser could not start. Try again or use the other source.",
+      "Google Maps browser could not start. Try again or import a file.",
     );
   });
   const stop = () => {
@@ -140,7 +140,7 @@ export async function scanMaps(options, signal) {
     }
     if (!cards.size)
       throw Error(
-        "Google Maps returned no readable listings. Try a different search or source.",
+        "Google Maps returned no readable listings. Try another search or import a file.",
       );
     return {
       contacts: contactsFromCards(

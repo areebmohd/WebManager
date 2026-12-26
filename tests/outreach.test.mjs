@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { extract } from "../src/lib/extract.js";
 import { draftLink, uniqueContacts, phoneNumber } from "../src/lib/leads.js";
 import { validate } from "../src/lib/work.js";
-import { directory } from "../src/lib/directory.js";
+import { clientChat } from "../src/lib/leads.js";
 test("CSV, vCard and HTML extraction normalise and deduplicate phone numbers", () => {
   const csv = extract(
     'Name,Phone\n"School, East",9876543210\nDuplicate,+91 98765 43210',
@@ -64,9 +64,11 @@ test("old backups open without leads and duplicate lead numbers are rejected", (
     }),
   );
 });
-test("directory rejects invalid inputs before calling the map provider", async () => {
-  await assert.rejects(directory(null, "Delhi", "a];injection"));
-  await assert.rejects(directory(null, "Delhi;", "Shops"));
+test("client links open an empty WhatsApp chat for a valid number", () => {
+  assert.equal(clientChat("98765 43210"), "https://wa.me/919876543210");
+  assert.equal(clientChat("+44 207 123 4567"), "https://wa.me/442071234567");
+  for (const n of ["", undefined, "no number", "123"])
+    assert.equal(clientChat(n), "");
 });
 
 test("Maps scans stay on the fixed search URL and reject invalid depths", () => {

@@ -25,17 +25,10 @@ export function websiteMatch(filter, listed) {
     (filter === "missing" && !listed)
   );
 }
-export const categories = {
-  "Coaching & education":
-    '["amenity"~"^(school|college|university|language_school|training|coaching|education|music_school|kindergarten)$"]',
-  "Coaching centres":
-    '["name"~"coaching|academy|tutorial|tuition|institute|classes",i]',
-  Shops: '["shop"]',
-  "Restaurants & cafés": '["amenity"~"^(restaurant|cafe|fast_food)$"]',
-  Hotels: '["tourism"~"^(hotel|guest_house|hostel|resort)$"]',
-  "Clinics & hospitals": '["amenity"~"^(clinic|hospital|dentist|doctors)$"]',
-  Offices: '["office"]',
-};
+export function clientChat(phone) {
+  const digits = phoneNumber(phone);
+  return digits ? "https://wa.me/" + digits : "";
+}
 export function uniqueContacts(rows, existing = []) {
   const seen = new Set(existing.map((x) => phoneNumber(x.phone)));
   const result = [];

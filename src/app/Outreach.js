@@ -26,7 +26,6 @@ export default function Outreach({
   term,
   go,
 }) {
-  const [source, setSource] = useState("google");
   const [scanning, setScanning] = useState(false);
   const scan = useRef(null);
   useEffect(() => () => scan.current?.abort(), []);
@@ -241,22 +240,6 @@ export default function Outreach({
             </h2>
             <form onSubmit={lookup}>
               <label>
-                Source
-                <select
-                  disabled={busy}
-                  name="source"
-                  value={source}
-                  onChange={(e) => {
-                    setSource(e.target.value);
-                    review([]);
-                    tell("");
-                  }}
-                >
-                  <option value="google">Google Maps</option>
-                  <option value="osm">OpenStreetMap</option>
-                </select>
-              </label>
-              <label>
                 City or locality in India
                 <input
                   disabled={busy}
@@ -287,16 +270,14 @@ export default function Outreach({
                     <option value="missing">No website listed</option>
                   </select>
                 </label>
-                {source === "google" && (
-                  <label>
-                    Scan depth
-                    <select disabled={busy} name="depth" defaultValue="5">
-                      <option value="2">Quick (2)</option>
-                      <option value="5">Standard (5)</option>
-                      <option value="10">Deep (10)</option>
-                    </select>
-                  </label>
-                )}
+                <label>
+                  Scan depth
+                  <select disabled={busy} name="depth" defaultValue="5">
+                    <option value="2">Quick (2)</option>
+                    <option value="5">Standard (5)</option>
+                    <option value="10">Deep (10)</option>
+                  </select>
+                </label>
               </div>
               {scanning ? (
                 <button
@@ -309,34 +290,14 @@ export default function Outreach({
               ) : (
                 <button disabled={busy} className="primary">
                   <Search />
-                  {source === "google" ? "Scan Google Maps" : "Search listings"}
+                  Scan Google Maps
                 </button>
               )}
             </form>
-            {source === "google" ? (
-              <p>
-                Checks public listing cards for Indian mobile numbers. Review
-                each match before saving.
-              </p>
-            ) : (
-              <p>
-                Up to 500 nearby listings checked per search. Only published
-                numbers appear. Coverage varies by city.
-              </p>
-            )}
-            {source === "osm" && (
-              <small>
-                Map listings ©{" "}
-                <a
-                  href="https://www.openstreetmap.org/copyright"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  OpenStreetMap contributors
-                </a>{" "}
-                · ODbL
-              </small>
-            )}
+            <p>
+              Checks public listing cards for Indian mobile numbers. Review each
+              match before saving.
+            </p>
           </section>
           <section>
             <h2>
@@ -386,13 +347,7 @@ export default function Outreach({
       )}
       {(busy || notice) && (
         <p className="banner" role="status">
-          {scanning
-            ? "Searching " +
-              (source === "google" ? "Google Maps" : "OpenStreetMap") +
-              "..."
-            : busy
-              ? "Working…"
-              : notice}
+          {scanning ? "Searching Google Maps..." : busy ? "Working…" : notice}
         </p>
       )}
       {scrape ? (
