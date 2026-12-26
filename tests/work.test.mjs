@@ -1,7 +1,23 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import { migrate, validate, demo, balance, schedule } from "../src/lib/work.js";
+import { migrate, validate, balance, schedule } from "../src/lib/work.js";
 
+function testWorkspace() {
+  return migrate({
+    version: 1,
+    projects: [
+      {
+        ...old,
+        billing: "2027-01-01",
+        tasks: [false, true, false, false].map((done, i) => ({
+          name: "Task " + i,
+          due: "2027-01-0" + (4 - i),
+          done,
+        })),
+      },
+    ],
+  });
+}
 const old = {
   id: "one",
   client: "Institute",
@@ -25,7 +41,7 @@ test("old backups group multiple sites for one client and keep payment categorie
   assert.deepEqual(migrate(JSON.parse(JSON.stringify(db))), db);
 });
 test("protect linked records, project prices and backup shape", () => {
-  const db = demo();
+  const db = testWorkspace();
   assert.throws(() => validate({ ...db, clients: [] }));
   assert.throws(() => validate({ ...db, projects: [] }));
   assert.throws(() => validate({ ...db, tasks: [...db.tasks, ...db.tasks] }));
@@ -33,7 +49,7 @@ test("protect linked records, project prices and backup shape", () => {
   assert.throws(() => validate(db));
 });
 test("only open tasks and relevant project deadlines appear in order", () => {
-  const db = demo();
+  const db = testWorkspace();
   const list = schedule(db);
   assert.equal(list.filter((x) => x.label === "Task").length, 3);
   assert.equal(list.filter((x) => x.label === "Maintenance").length, 1);
@@ -45,7 +61,7 @@ test("only open tasks and relevant project deadlines appear in order", () => {
   assert.equal(schedule(db).filter((x) => x.key === "projects").length, 0);
 });
 test("reject invalid amounts, dates and unsafe URLs in imports", () => {
-  const db = demo();
+  const db = testWorkspace();
   for (const [field, value] of [
     ["url", "javascript:alert(1)"],
     ["fee", "-1"],

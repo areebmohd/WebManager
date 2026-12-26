@@ -21,11 +21,8 @@ import {
   ChevronDown,
   Inbox,
   PanelLeft,
-  Globe,
-  RefreshCw,
 } from "lucide-react";
 import {
-  validate,
   stages,
   status,
   now,
@@ -35,7 +32,6 @@ import {
   balance,
   sum,
   schedule,
-  demo,
 } from "../lib/work";
 import Editor from "./Editor";
 import CloudWorkspace from "./Cloud";
@@ -180,7 +176,7 @@ function Breakdown({ projects, go }) {
           style={{
             background: projects.length
               ? "conic-gradient(" + stops.join(",") + ")"
-              : "#edf0f8",
+              : "var(--line)",
           }}
         >
           <div>
@@ -213,8 +209,7 @@ function Workspace({
   refresh,
   notice,
 }) {
-  const [sample, setSample] = useState(null);
-  const db = sample || store.db;
+  const db = store.db;
   const [tab, setTab] = useState("overview");
   const [query, search] = useState("");
   const [filter, setFilter] = useState("");
@@ -244,13 +239,9 @@ function Workspace({
     };
   }, [item]);
   useEffect(() => {
-    lock(Boolean(item || sample));
-  }, [item, sample, lock]);
+    lock(Boolean(item));
+  }, [item, lock]);
   async function save(data) {
-    if (sample) {
-      setSample(validate(data));
-      return;
-    }
     if (item && item.revision !== store.revision)
       throw Error("Changes arrived from another device. Reopen this record.");
     await push(data);
@@ -527,29 +518,14 @@ function Workspace({
           ))}
         </nav>
         <div className="sidefoot">
-          <button
-            onClick={() => {
-              if (sample || !db.clients.length) {
-                setSample(sample ? null : demo());
-                go("overview");
-              } else go("storage");
-            }}
-          >
-            {sample ? <RefreshCw /> : <Database />}
-            {sample
-              ? "Exit sample"
-              : !db.clients.length
-                ? "Explore sample data"
-                : "Manage backups"}
-          </button>
-          <button disabled={cloudStatus === "Saving?"} onClick={logout}>
+          <button disabled={cloudStatus === "Saving\u2026"} onClick={logout}>
             Sign out
           </button>
           <div className="profile">
             <span className="avatar">AW</span>
             <span>
               Ashu Websites
-              <small>{sample ? "Sample workspace" : cloudStatus}</small>
+              <small>{cloudStatus}</small>
             </span>
           </div>
         </div>
@@ -601,29 +577,16 @@ function Workspace({
         </div>
         <main>
           {notice}
-          {!sample && cloudStatus === "Refresh needed" && (
+          {cloudStatus === "Refresh needed" && (
             <div className="banner">
               Check for changes before retrying.
               <button onClick={refresh}>Refresh</button>
             </div>
           )}
-          {!sample && !store.revision && tab === "overview" && (
+          {!store.revision && tab === "overview" && (
             <div className="banner">
               New cloud workspace. Already have local projects?
               <button onClick={() => go("storage")}>Import browser data</button>
-            </div>
-          )}
-          {sample && (
-            <div className="banner">
-              Sample data · changes are temporary
-              <button
-                onClick={() => {
-                  setSample(null);
-                  go("overview");
-                }}
-              >
-                Exit sample
-              </button>
             </div>
           )}
           <header className="heading">
@@ -706,23 +669,6 @@ function Workspace({
             )
           ) : tab === "overview" ? (
             <>
-              {!db.clients.length && (
-                <div className="welcome">
-                  <Globe />
-                  <div>
-                    <h2>Start with a client</h2>
-                    <p>
-                      Add their website, deadlines and payments in one place.
-                    </p>
-                  </div>
-                  <button
-                    className="secondary"
-                    onClick={() => setSample(demo())}
-                  >
-                    Explore sample data <ArrowRight />
-                  </button>
-                </div>
-              )}
               <div className="metrics">
                 {metrics.map(([label, value, Icon, k, v], i) => (
                   <button key={label} onClick={() => go(k, v)}>
@@ -745,11 +691,7 @@ function Workspace({
               </div>
             </>
           ) : tab === "storage" ? (
-            sample ? (
-              <section>Exit sample mode to manage your own backups.</section>
-            ) : (
-              <Storage db={db} save={save} edit={edit} />
-            )
+            <Storage db={db} save={save} edit={edit} />
           ) : (
             <>
               <div className="filters">

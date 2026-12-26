@@ -23,11 +23,11 @@ The setup command creates a random owner key in the ignored .env.local file if n
 
 The app keeps a seven-day HTTP-only session. Sign out when finished. On an Atlas SRV/TXT DNS refusal the Node process retries using Cloudflare and Google DNS. System network settings stay unchanged.
 
-Changes save to the owner document in webmanager_backups. Revisions protect against concurrent overwrites. Active tabs refresh every 30 seconds and on focus, except while editing or exploring samples. If an edit conflicts, copy your changes, close the editor, refresh and reapply. A working connection is required to save. There is no offline queue.
+Changes save to the owner document in webmanager_backups. Revisions protect against concurrent overwrites. Active tabs refresh every 30 seconds and on focus, except while editing. If an edit conflicts, copy your changes, close the editor, refresh and reapply. A working connection is required to save. There is no offline queue.
 
 ## Migration and recovery
 
-In Data & backup, use Import browser data once in the original browser profile and origin to bring an earlier local workspace into MongoDB. Download a private export before importing. File restores (v1 or v2) and local imports require confirmation and replace the shared workspace on all devices. Existing browser records and previous CRM leads are left intact. Prior contacts can be imported individually. Sample mode is temporary.
+In Data & backup, use Import browser data once in the original browser profile and origin to bring an earlier local workspace into MongoDB. Download a private export before importing. File restores (v1 or v2) and local imports require confirmation and replace the shared workspace on all devices. Existing browser records and previous CRM leads are left intact. Prior contacts can be imported individually.
 
 ## Checks
 
