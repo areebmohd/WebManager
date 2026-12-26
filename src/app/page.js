@@ -66,9 +66,9 @@ const filters = {
   ],
 };
 const palette = [
-  "#5257e8",
-  "#10ab94",
-  "#fcaf40",
+  "#6366f1",
+  "#10b981",
+  "#f59e0b",
   "#9469ed",
   "#94a3b8",
   "#475569",
@@ -680,15 +680,26 @@ function Workspace({
                   <>
                     <button
                       className="dismiss"
+                      tabIndex={-1}
                       aria-label="Dismiss"
                       onClick={() => setQuick(false)}
                     />
-                    <div className="popup">
-                      {Object.entries(singular).map(([k, label]) => (
-                        <button key={k} onClick={() => edit(k)}>
-                          {k === "payments" ? "Record payment" : "New " + label}
-                        </button>
-                      ))}
+                    <div
+                      className="popup"
+                      role="group"
+                      aria-label="Quick actions"
+                    >
+                      {Object.entries(singular).map(([k, label]) => {
+                        const Icon = nav[k][1];
+                        return (
+                          <button key={k} onClick={() => edit(k)}>
+                            <Icon aria-hidden="true" />
+                            {k === "payments"
+                              ? "Record payment"
+                              : "New " + label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </>
                 )}
