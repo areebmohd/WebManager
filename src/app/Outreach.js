@@ -424,7 +424,7 @@ export default function Outreach({
         </section>
       ) : (
         <div className="sales-grid">
-          <section>
+          <section className="template-panel">
             <h2>
               <FilePenLine />
               Message template
@@ -440,9 +440,23 @@ export default function Outreach({
                 onChange={(e) => setDraft(e.target.value)}
               />
             </label>
-            <p>Use {"{name}"} to insert the contact&apos;s name. </p>
-            <p role="status">
-              {guest ? "Sign in to keep your message." : draftStatus}
+            <p className="template-hint">
+              <span className="full-hint">
+                Use {"{name}"} to insert the contact&apos;s name.
+              </span>
+              <span className="short-hint">{"{name}"} inserts the name.</span>{" "}
+              <span role="status">
+                {guest ? (
+                  "Sign in to save."
+                ) : draftStatus === "Changes save automatically." ? (
+                  <>
+                    <span className="full-hint">{draftStatus}</span>
+                    <span className="short-hint">Autosave on.</span>
+                  </>
+                ) : (
+                  draftStatus
+                )}
+              </span>
             </p>
           </section>
           <section>

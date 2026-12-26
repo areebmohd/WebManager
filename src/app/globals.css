@@ -1625,3 +1625,21 @@ aside {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.template-panel {
+  container-type: inline-size;
+}
+.template-hint {
+  font-size: clamp(12px, 2.95cqi, 13px);
+}
+.template-hint .short-hint {
+  display: none;
+}
+@container (max-width: 413px) {
+  .template-hint .full-hint {
+    display: none;
+  }
+  .template-hint .short-hint {
+    display: inline;
+  }
+}
