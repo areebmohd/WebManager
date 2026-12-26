@@ -23,7 +23,11 @@ export async function POST(request) {
   )
     return reply({ error: "Invalid request." }, 403);
   const body = await request.json().catch(() => null);
-  if (!["login", "logout", "load", "save", "directory"].includes(body?.action))
+  if (
+    !["login", "logout", "load", "save", "message", "directory"].includes(
+      body?.action,
+    )
+  )
     return reply({ error: "Unknown operation." }, 400);
   if (!process.env.MONGODB_URI)
     return reply({ error: "MongoDB is not configured." }, 503);
@@ -104,6 +108,17 @@ export async function POST(request) {
       }
     }
     const backups = db.collection("webmanager_backups");
+
+    if (body.action === "message") {
+      if (typeof body.text !== "string" || body.text.length > 1500)
+        return reply({ error: "Invalid WhatsApp message." }, 400);
+      await backups.updateOne(
+        { _id: "whatsapp" },
+        { $set: { text: body.text } },
+        { upsert: true },
+      );
+      return reply({ ok: true });
+    }
     const conflict = () =>
       reply(
         {
@@ -145,13 +160,17 @@ export async function POST(request) {
       }
       return reply({ revision: version + 1 });
     }
-    const current = await backups.findOne({ _id: "owner" });
-    if (!current) return reply({ revision: 0, data: null });
+    const [current, message] = await Promise.all([
+      backups.findOne({ _id: "owner" }),
+      backups.findOne({ _id: "whatsapp" }, { projection: { text: 1 } }),
+    ]);
+    const draft = message?.text ?? "";
+    if (!current) return reply({ revision: 0, data: null, draft });
     const revision = current.revision ?? 1;
     return reply(
       body.revision === revision
-        ? { revision }
-        : { data: validate(current.data), revision },
+        ? { revision, draft }
+        : { draft, data: validate(current.data), revision },
     );
   } catch {
     return reply(

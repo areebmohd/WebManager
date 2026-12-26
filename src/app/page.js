@@ -36,6 +36,7 @@ import {
   schedule,
 } from "../lib/work";
 import { clientChat } from "../lib/leads";
+import useMessageDraft from "./useMessageDraft";
 import Editor from "./Editor";
 import CloudWorkspace from "./Cloud";
 import Storage from "./Storage";
@@ -213,12 +214,18 @@ function Workspace({
   guest,
   signIn,
   logout,
+  savedDraft,
+  saveDraft,
   status: cloudStatus,
   refresh,
   notice,
 }) {
   const db = store.db;
-  const [draft, setDraft] = useState("");
+  const { draft, setDraft, flush, draftStatus } = useMessageDraft(
+    guest,
+    savedDraft,
+    saveDraft,
+  );
   const [leadId, pickLead] = useState("");
   const [tab, setTab] = useState("overview");
   const [query, search] = useState("");
@@ -572,7 +579,13 @@ function Workspace({
                     menu(false);
                     signIn();
                   }
-                : logout
+                : async () => {
+                    if (await flush()) await logout();
+                    else
+                      warn(
+                        "Message not saved. Check your connection and try signing out again.",
+                      );
+                  }
             }
           >
             {guest ? "Sign in" : "Sign out"}
@@ -797,6 +810,8 @@ function Workspace({
                 go,
                 draft,
                 setDraft,
+                flush,
+                draftStatus,
                 id: leadId,
                 pick: pickLead,
               }}

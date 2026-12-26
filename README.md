@@ -41,4 +41,4 @@ Google Maps is the only search source. The signed-in scan uses puppeteer-core wi
 
 Use Contact scraper > New contact for a prospect or Clients > New client for an existing customer. The WhatsApp shortcut in Clients opens an empty chat using the saved number.
 
-WhatsApp outreach opens an individual draft after permission is recorded. Send in WhatsApp and update the outcome manually. Type a message once, optionally use {name}, and choose a recipient. The message stays in memory until refresh or sign-out. Converting a lead moves it to Clients. Backups include leads and exclude message drafts.
+WhatsApp outreach opens an individual draft after permission is recorded. Send in WhatsApp and update the outcome manually. Type a message once, optionally use {name}, and choose a recipient. The latest message is automatically saved to your account, including when you clear the field. Workspace restores leave this separate preference unchanged. Converting a lead moves it to Clients. Backups include leads and exclude message drafts.

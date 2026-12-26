@@ -15,6 +15,8 @@ import { newId, now } from "../lib/work";
 export default function Outreach({
   draft,
   setDraft,
+  flush,
+  draftStatus,
   id,
   pick,
   tab,
@@ -434,12 +436,13 @@ export default function Outreach({
                 maxLength={1500}
                 placeholder="Type your WhatsApp message here"
                 value={draft}
+                onBlur={() => flush()}
                 onChange={(e) => setDraft(e.target.value)}
               />
             </label>
-            <p>
-              Use {"{name}"} to insert the contact&apos;s name. Your message
-              stays here until you refresh or sign out.
+            <p>Use {"{name}"} to insert the contact&apos;s name. </p>
+            <p role="status">
+              {guest ? "Sign in to keep your message." : draftStatus}
             </p>
           </section>
           <section>
