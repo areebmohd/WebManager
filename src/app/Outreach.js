@@ -217,22 +217,41 @@ export default function Outreach({
                 />
               </label>
               <div className="scan-fields">
-                <label>
-                  Website listing
-                  <select name="website" defaultValue="all" disabled={busy}>
-                    <option value="all">All businesses</option>
-                    <option value="listed">Website listed</option>
-                    <option value="missing">No website listed</option>
-                  </select>
-                </label>
-                <label>
-                  Scan depth
-                  <select disabled={busy} name="depth" defaultValue="5">
-                    <option value="2">Quick (2)</option>
-                    <option value="5">Standard (5)</option>
-                    <option value="10">Deep (10)</option>
-                  </select>
-                </label>
+                {[
+                  {
+                    name: "website",
+                    label: "Include businesses with websites",
+                    options: [
+                      ["all", "Yes"],
+                      ["missing", "No"],
+                    ],
+                  },
+                  {
+                    name: "depth",
+                    label: "Scan depth",
+                    options: [
+                      ["5", "5"],
+                      ["10", "10"],
+                    ],
+                  },
+                ].map(({ name, label, options }) => (
+                  <fieldset className="scan-choice" key={name} disabled={busy}>
+                    <legend>{label}</legend>
+                    <div className="depth-options">
+                      {options.map(([value, text], index) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name={name}
+                            value={value}
+                            defaultChecked={index === 0}
+                          />
+                          <span>{text}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
               </div>
               {scanning ? (
                 <button
@@ -428,12 +447,12 @@ export default function Outreach({
             WhatsApp sender
           </h2>
           {guest ? (
-            <button className="secondary" onClick={signIn}>
+            <button className="secondary recipient-field" onClick={signIn}>
               Sign in to select a contact
             </button>
           ) : (
             <>
-              <label>
+              <label className="recipient-field">
                 Recipient
                 <select
                   value={lead?.id || ""}
@@ -526,9 +545,7 @@ export default function Outreach({
               )}
             </>
           )}
-          <div className="message-preview">
-            {message || "Type a message to preview it here."}
-          </div>
+
           {link && !busy ? (
             <>
               <a
@@ -552,7 +569,7 @@ export default function Outreach({
             <p>
               {lead
                 ? "Enter a message and check permission and contact status."
-                : "Select a recipient to preview a personalised message."}
+                : "Select a recipient to open WhatsApp."}
             </p>
           )}
         </section>

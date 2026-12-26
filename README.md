@@ -37,7 +37,7 @@ Run `npm test`, `npm run lint` and `npm run build` before publishing.
 
 After signing in, use Contact scraper to search an Indian city and category or import a CSV, vCard, saved HTML page. Review the results before saving. The local file limit is 2 MB. Only selected records are saved to the workspace. National ten-digit numbers default to India. Check international prefixes and extracted names before use.
 
-Google Maps is the only search source. The signed-in scan uses puppeteer-core with installed Chrome locally or packaged Chromium on Vercel. Choose a locality and category, then 2, 5 or 10 scrolls. Type a business category. All businesses are included by default. Filter by a listed or missing website based on the public listing. No business websites are visited.
+Google Maps is the only search source. The signed-in scan uses puppeteer-core with installed Chrome locally or packaged Chromium on Vercel. Choose a locality and category, then 5 or 10 scrolls. All businesses are included by default. Choose No under Include businesses with websites to limit results to listings without a website. No business websites are visited.
 
 Use Contact scraper > New contact for a prospect or Clients > New client for an existing customer. The WhatsApp shortcut in Clients opens an empty chat using the saved number.
 

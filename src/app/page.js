@@ -3,6 +3,8 @@ import { useState, useEffect, useRef } from "react";
 import {
   ContactRound,
   MessageCircle,
+  LogIn,
+  LogOut,
   LayoutDashboard,
   Users,
   FolderKanban,
@@ -588,6 +590,11 @@ function Workspace({
                   }
             }
           >
+            {guest ? (
+              <LogIn aria-hidden="true" />
+            ) : (
+              <LogOut aria-hidden="true" />
+            )}
             {guest ? "Sign in" : "Sign out"}
           </button>
           <div className="profile">
