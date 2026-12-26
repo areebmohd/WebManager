@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+﻿# WebManager
 
-## Getting Started
+Single-owner workspace for website clients, projects, tasks, INR receipts and renewals. Built with Next.js App Router. The former scraper, outreach service and anonymous sync endpoint are retired.
 
-First, run the development server:
+## Local use
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Use Node.js 22 or 24 and run `npm ci` followed by `npm run dev`. Open http://localhost:3000 in the same browser profile each time. No separate server is required. For a production build run `npm run build` then `npm start`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Create a client and use the plus beside their name to add a website.
+2. Open the project to set delivery, domain renewal and maintenance billing dates. Use the shortcuts to add tasks and receipts.
+3. Record project instalments against the agreed fee. Maintenance receipts are separate. Advance the billing date manually after collecting a payment.
+4. Review Schedule for upcoming and overdue work. Reminders are in-app only.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+Active projects are those in progress or under client review. Outstanding balances include any recorded project price less project receipts, including proposals. Live maintenance totals reflect monthly fees for live websites. Revenue counts actual receipts.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Storage and recovery
 
-## Learn More
+Changes save in localStorage on this origin. Anyone using the same browser profile can access them. Clearing browser data deletes local records. Keep private copies from Data & backup. Exports include contact details and payment history in plain JSON. Do not store passwords in notes.
 
-To learn more about Next.js, take a look at the following resources:
+The initial load reads legacy `ashu_client_work_v1` projects if no current workspace exists. Original records stay untouched. Data & backup can restore version 1 or 2 exports, replacing the workspace after confirmation. Previous CRM contacts can be selected individually from browser storage or the old MongoDB leads collection. No bulk import or messaging happens on launch. Sample mode is temporary.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Optional cloud backup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+For manual owner transfers only, configure `MONGODB_URI` and a high-entropy random `WEBMANAGER_BACKUP_KEY` of at least 32 characters in the private server environment. Keep secrets out of Git and client-side environment variables. Use HTTPS when hosted. The backup key grants access to the shared backup and previous CRM contacts. The app never saves it in browser storage.
 
-## Deploy on Vercel
+Cloud saving replaces the single owner snapshot in `ashu_websites.webmanager_backups`. Restoring replaces local records after confirmation. There is no automatic cross-device sync. Previous collections remain unchanged. Without both environment variables cloud access is disabled. This is a single-owner tool, not a hosted multi-user CRM.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Checks
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npm test`, `npm run lint` and `npm run build` before publishing.

@@ -1,190 +1,61 @@
-import clientPromise from '@/lib/mongodb';
+import { database } from "@/lib/mongodb";
+import { validate } from "@/lib/work";
+import { timingSafeEqual } from "node:crypto";
 
-export const dynamic = 'force-dynamic';
-
-// GET: Fetch all CRM data (leads, templates, scraper history, premium locations)
-export async function GET() {
-  try {
-    const client = await clientPromise;
-    const db = client.db('ashu_websites');
-
-    // Fetch all documents from collections
-    const leads = await db.collection('leads').find({}).toArray();
-    const history = await db.collection('history').find({}).toArray();
-    const templatesDoc = await db.collection('templates').findOne({ _id: 'global_templates' });
-    const premiumHistory = await db.collection('premium_history').find({}).toArray();
-
-    const templates = templatesDoc ? templatesDoc.data : null;
-
-    // Check if the database has ever been initialized with data
-    const isInitialized = leads.length > 0 || templates !== null || history.length > 0 || premiumHistory.length > 0;
-
-    return Response.json({
-      isInitialized,
-      leads,
-      templates,
-      history,
-      premiumHistory
-    });
-  } catch (error) {
-    console.error('Error in GET /api/sync:', error);
-    return Response.json({ error: error.message }, { status: 500 });
-  }
+function reply(body, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }
-
-// POST: Execute atomic sync actions dispatched by the client
+// Owner-initiated transfers only. Never accept legacy unauthenticated sync actions.
 export async function POST(request) {
+  const secret = process.env.WEBMANAGER_BACKUP_KEY;
+  if (!secret || secret.length < 32 || !process.env.MONGODB_URI)
+    return reply(
+      {
+        error:
+          "Cloud access is off. Configure MongoDB and the private backup key first.",
+      },
+      503,
+    );
+  const token = Buffer.from(request.headers.get("authorization") || "");
+  const expected = Buffer.from("Bearer " + secret);
+  if (token.length !== expected.length || !timingSafeEqual(token, expected))
+    return reply({ error: "Incorrect backup key." }, 401);
+  const body = await request.json().catch(() => null);
+  if (!["save", "load", "contacts"].includes(body?.action))
+    return reply({ error: "Unknown operation." }, 400);
   try {
-    const client = await clientPromise;
-    const db = client.db('ashu_websites');
-    const { action, data } = await request.json();
-
-    if (!action) {
-      return Response.json({ error: 'Action parameter is required' }, { status: 400 });
+    const db = await database();
+    if (body.action === "contacts") {
+      const contacts = await db
+        .collection("leads")
+        .find({}, { projection: { name: 1, phone: 1, _id: 0 } })
+        .toArray();
+      return reply({ contacts });
     }
-
-    switch (action) {
-      case 'update_lead': {
-        const { lead } = data;
-        if (!lead || !lead.id) {
-          return Response.json({ error: 'Lead data with ID is required' }, { status: 400 });
-        }
-        // Remove mongo _id if present in payload to prevent immutability errors
-        const updateData = { ...lead };
-        delete updateData._id;
-
-        await db.collection('leads').updateOne(
-          { id: lead.id },
-          { $set: updateData },
-          { upsert: true }
-        );
-        break;
-      }
-
-      case 'bulk_add_leads': {
-        const { leads } = data;
-        if (leads && leads.length > 0) {
-          const operations = leads.map(l => {
-            const updateData = { ...l };
-            delete updateData._id;
-            return {
-              updateOne: {
-                filter: { id: l.id },
-                update: { $set: updateData },
-                upsert: true
-              }
-            };
-          });
-          await db.collection('leads').bulkWrite(operations);
-        }
-        break;
-      }
-
-      case 'delete_leads': {
-        const { ids } = data;
-        if (ids && ids.length > 0) {
-          await db.collection('leads').deleteMany({ id: { $in: ids } });
-        }
-        break;
-      }
-
-      case 'update_templates': {
-        const { templates } = data;
-        await db.collection('templates').updateOne(
-          { _id: 'global_templates' },
-          { $set: { data: templates } },
-          { upsert: true }
-        );
-        break;
-      }
-
-      case 'add_history': {
-        const { run } = data;
-        if (!run || !run.id) {
-          return Response.json({ error: 'History run data with ID is required' }, { status: 400 });
-        }
-        const updateData = { ...run };
-        delete updateData._id;
-
-        await db.collection('history').updateOne(
-          { id: run.id },
-          { $set: updateData },
-          { upsert: true }
-        );
-        break;
-      }
-
-      case 'bulk_add_history': {
-        const { history } = data;
-        if (history && history.length > 0) {
-          const operations = history.map(h => {
-            const updateData = { ...h };
-            delete updateData._id;
-            return {
-              updateOne: {
-                filter: { id: h.id },
-                update: { $set: updateData },
-                upsert: true
-              }
-            };
-          });
-          await db.collection('history').bulkWrite(operations);
-        }
-        break;
-      }
-
-      case 'clear_history': {
-        await db.collection('history').deleteMany({});
-        break;
-      }
-
-      case 'add_premium_history': {
-        const { run } = data;
-        if (!run || !run.id) {
-          return Response.json({ error: 'Premium history run data with ID is required' }, { status: 400 });
-        }
-        const updateData = { ...run };
-        delete updateData._id;
-
-        await db.collection('premium_history').updateOne(
-          { id: run.id },
-          { $set: updateData },
-          { upsert: true }
-        );
-        break;
-      }
-
-      case 'bulk_add_premium_history': {
-        const { history } = data;
-        if (history && history.length > 0) {
-          const operations = history.map(h => {
-            const updateData = { ...h };
-            delete updateData._id;
-            return {
-              updateOne: {
-                filter: { id: h.id },
-                update: { $set: updateData },
-                upsert: true
-              }
-            };
-          });
-          await db.collection('premium_history').bulkWrite(operations);
-        }
-        break;
-      }
-
-      case 'clear_premium_history': {
-        await db.collection('premium_history').deleteMany({});
-        break;
-      }
-
-      default:
-        return Response.json({ error: `Unknown sync action: ${action}` }, { status: 400 });
+    const backups = db.collection("webmanager_backups");
+    if (body.action === "save") {
+      const data = validate(body.data);
+      await backups.replaceOne(
+        { _id: "owner" },
+        { data, saved: new Date() },
+        { upsert: true },
+      );
+      return reply({ ok: true });
     }
-
-    return Response.json({ success: true });
-  } catch (error) {
-    console.error('Error in POST /api/sync:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    const backup = await backups.findOne({ _id: "owner" });
+    return backup
+      ? reply({ data: backup.data })
+      : reply({ error: "No cloud backup found." }, 404);
+  } catch {
+    return reply(
+      {
+        error:
+          "Transfer failed. Check the database connection and backup format.",
+      },
+      500,
+    );
   }
 }
