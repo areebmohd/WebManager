@@ -167,7 +167,10 @@ nav button:hover,
 .record:hover {
   background: #171f38;
 }
-.selected,
+nav button.selected {
+  color: var(--blue);
+  background: #22294b;
+}
 .filters [aria-pressed="true"] {
   color: var(--ink);
   background: var(--glow);
@@ -1430,23 +1433,6 @@ form[inert] {
   overflow: auto;
   scrollbar-width: thin;
 }
-.lead-list button {
-  width: 100%;
-  text-align: left;
-  justify-content: space-between;
-  padding: 12px;
-  border-radius: 10px;
-  overflow-wrap: anywhere;
-}
-.lead-list small {
-  color: var(--muted);
-  display: block;
-  margin-top: 3px;
-}
-.lead-list button:hover,
-.lead-list .chosen {
-  background: var(--glow);
-}
 .message-preview {
   background: #10b98118;
   border: 1px solid #10b98140;
@@ -1472,5 +1458,153 @@ form[inert] {
 @media (max-width: 620px) {
   .heading:has(.add) h1 {
     overflow-wrap: anywhere;
+  }
+}
+
+html,
+aside {
+  scrollbar-width: thin;
+  scrollbar-color: #292e42 transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  html,
+  aside {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  html::-webkit-scrollbar,
+  aside::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  html::-webkit-scrollbar-track,
+  aside::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  html::-webkit-scrollbar-thumb,
+  html::-webkit-scrollbar-thumb:hover,
+  aside::-webkit-scrollbar-thumb,
+  aside::-webkit-scrollbar-thumb:hover {
+    background: #292e42;
+    border-radius: 8px;
+  }
+  html::-webkit-scrollbar-button,
+  aside::-webkit-scrollbar-button {
+    display: none;
+  }
+}
+.sales-grid.tools-grid {
+  align-items: stretch;
+}
+.scan-fields,
+.tools-grid form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.tools-grid form > :nth-child(n + 3) {
+  grid-column: 1/-1;
+}
+.sales label {
+  min-width: 0;
+}
+.sales select {
+  overflow: hidden;
+}
+.contacts header,
+.contact-filters,
+.template-actions,
+.contact-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.contacts header,
+.template-actions {
+  justify-content: space-between;
+}
+.contact-filters select {
+  width: auto;
+  max-width: 100%;
+  font-size: 13px;
+  padding-block: 9px;
+}
+.contact-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.contact-row > * {
+  min-width: 0;
+}
+.contact-row p,
+.contact-row small {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.contact-row small {
+  color: var(--blue);
+  font-weight: 700;
+}
+.contact-actions {
+  display: grid;
+  gap: 8px;
+}
+.sales .contact-actions button {
+  font-size: 12px;
+}
+.contact-actions svg {
+  width: 15px;
+}
+.template-actions .primary {
+  margin-left: auto;
+}
+.review-contacts {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.review-contacts .lead-check {
+  flex-wrap: wrap;
+}
+.review-contacts small {
+  color: var(--muted);
+}
+@media (max-width: 1180px) {
+  .contact-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .contact-actions {
+    display: flex;
+  }
+}
+@media (max-width: 620px) {
+  .contact-filters {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .contact-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .tools-grid form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .contact-actions {
+    gap: 16px;
+  }
+}
+@media (max-width: 390px) {
+  .scan-fields,
+  .contact-filters {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

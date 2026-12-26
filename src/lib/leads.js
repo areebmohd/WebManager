@@ -18,6 +18,13 @@ export const outcomes = [
   "Not interested",
   "Do not contact",
 ];
+export function websiteMatch(filter, listed) {
+  return (
+    filter === "all" ||
+    (filter === "listed" && listed) ||
+    (filter === "missing" && !listed)
+  );
+}
 export const categories = {
   "Coaching & education":
     '["amenity"~"^(school|college|university|language_school|training|coaching|education|music_school|kindergarten)$"]',

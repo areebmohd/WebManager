@@ -676,14 +676,14 @@ function Workspace({
                       }[tab]}
               </p>
             </div>
-            {tab !== "storage" && (
+            {tab !== "storage" && tab !== "outreach" && (
               <div className="add">
                 <button className="primary" onClick={() => edit(action)}>
                   <Plus />
                   {action === "payments"
                     ? "Record payment"
                     : sales
-                      ? "New lead"
+                      ? "New contact"
                       : "New " + singular[action]}
                 </button>
                 <button

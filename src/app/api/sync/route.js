@@ -99,7 +99,7 @@ export async function POST(request) {
         if (body.source === "google")
           return reply(await googleMaps(db, body, request.signal));
         return reply({
-          contacts: await directory(db, body.city, body.category),
+          contacts: await directory(db, body.city, body.category, body.website),
         });
       } catch (error) {
         return reply(

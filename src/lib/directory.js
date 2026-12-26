@@ -1,19 +1,26 @@
-import { categories, uniqueContacts } from "./leads.js";
+import { websiteMatch, categories, uniqueContacts } from "./leads.js";
 const headers = {
   "User-Agent": "AshuWebManager/1.0 (+https://ashuwebmanager.vercel.app/)",
   Accept: "application/json",
 };
-export async function directory(db, city, category) {
+export async function directory(db, city, category, website = "all") {
   if (
     typeof city !== "string" ||
     !/^[\p{L}\p{M} .'-]{2,60}$/u.test(city) ||
     typeof category !== "string" ||
-    !Object.hasOwn(categories, category)
+    !/^[\p{L}\p{M}\p{N} &'-]{2,80}$/u.test(category.trim()) ||
+    !["all", "listed", "missing"].includes(website)
   )
     throw Error("Choose a category and enter an Indian city.");
   const cache = db.collection("webmanager_access");
   const cityKey = "city:" + city.trim().toLowerCase();
-  const key = cityKey + ":" + category;
+  const key = cityKey + ":v2:" + category + ":" + website;
+  const preset = Object.keys(categories).find(
+    (k) => k.toLowerCase() === category.trim().toLowerCase(),
+  );
+  const clause = preset
+    ? categories[preset]
+    : '["name"~"' + category.trim() + '",i]';
   const get = (_id) => cache.findOne({ _id, expires: { $gt: new Date() } });
   const put = (_id, fields, ttl) =>
     cache.updateOne(
@@ -57,7 +64,7 @@ export async function directory(db, city, category) {
       .map((v) => v.toFixed(4))
       .join(",") +
     ")" +
-    categories[category] +
+    clause +
     '["name"];out tags 500;';
   let result;
   const failures = [];
@@ -95,16 +102,27 @@ export async function directory(db, city, category) {
     );
   if (result.remark) throw Error("Incomplete map response. Try again later.");
   const results = uniqueContacts(
-    result.elements.map(({ tags: t }) => ({
-      name: t.name,
-      phone:
-        t["contact:whatsapp"] ||
-        t["contact:mobile"] ||
-        t.mobile ||
-        t["contact:phone"] ||
-        t.phone,
-      source: "OpenStreetMap · " + city + " · " + category,
-    })),
+    result.elements
+      .filter(({ tags: t }) =>
+        websiteMatch(website, !!(t.website || t["contact:website"] || t.url)),
+      )
+      .map(({ tags: t }) => ({
+        name: t.name,
+        phone:
+          t["contact:whatsapp"] ||
+          t["contact:mobile"] ||
+          t.mobile ||
+          t["contact:phone"] ||
+          t.phone,
+        source:
+          "OpenStreetMap · " +
+          city +
+          " · " +
+          category +
+          (t.website || t["contact:website"] || t.url
+            ? " · Website listed"
+            : " · No website listed"),
+      })),
   ).slice(0, 100);
   await put(key, { results }, 86400000);
   return results;

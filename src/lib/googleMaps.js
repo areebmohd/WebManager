@@ -1,6 +1,12 @@
-import { uniqueContacts } from "./leads.js";
+import { websiteMatch, uniqueContacts } from "./leads.js";
 
-export function mapsQuery({ city, category, depth, onlyMissing }) {
+export function mapsQuery({
+  city,
+  category,
+  depth,
+  website = "all",
+  onlyMissing,
+}) {
   if (
     typeof city !== "string" ||
     typeof category !== "string" ||
@@ -10,6 +16,7 @@ export function mapsQuery({ city, category, depth, onlyMissing }) {
         s.length <= 80 &&
         /^[\p{L}\p{M}\p{N} ,.&'()-]+$/u.test(s),
     ) ||
+    !["all", "missing", "listed"].includes(website) ||
     !["2", "5", "10"].includes(depth)
   )
     throw Error("Choose a scan depth and enter a valid category and location.");
@@ -21,13 +28,13 @@ export function mapsQuery({ city, category, depth, onlyMissing }) {
       "?hl=en",
     query,
     depth: Number(depth),
-    onlyMissing: onlyMissing === "on",
+    website: onlyMissing === "on" ? "missing" : website,
   };
 }
-export function contactsFromCards(cards, query, onlyMissing) {
+export function contactsFromCards(cards, query, website = "all") {
   return uniqueContacts(
     cards
-      .filter((c) => c.name && (!onlyMissing || !c.website))
+      .filter((c) => c.name && websiteMatch(website, c.website))
       .map((c) => ({
         ...c,
         source:
@@ -139,7 +146,7 @@ export async function scanMaps(options, signal) {
       contacts: contactsFromCards(
         [...cards.values()],
         options.query,
-        options.onlyMissing,
+        options.website,
       ),
       checked: cards.size,
     };

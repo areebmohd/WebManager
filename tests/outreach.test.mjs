@@ -52,6 +52,11 @@ test("old backups open without leads and duplicate lead numbers are rejected", (
   const saved = validate({ ...db, leads: [lead], template: "Hi {name}" });
   assert.equal(saved.leads[0].consent, false);
   assert.equal(saved.template, "Hi {name}");
+  assert.equal(saved.templates[0].body, "Hi {name}");
+  assert.deepEqual(
+    validate({ ...saved, templates: [], template: "" }).templates,
+    [],
+  );
   assert.throws(() =>
     validate({
       ...db,
@@ -60,7 +65,7 @@ test("old backups open without leads and duplicate lead numbers are rejected", (
   );
 });
 test("directory rejects invalid inputs before calling the map provider", async () => {
-  await assert.rejects(directory(null, "Delhi", "constructor"));
+  await assert.rejects(directory(null, "Delhi", "a];injection"));
   await assert.rejects(directory(null, "Delhi;", "Shops"));
 });
 
@@ -69,6 +74,8 @@ test("Maps scans stay on the fixed search URL and reject invalid depths", () => 
   const q = mapsQuery(args);
   assert.equal(new URL(q.url).hostname, "www.google.com");
   assert.equal(q.depth, 5);
+  assert.equal(q.website, "all");
+  assert.throws(() => mapsQuery({ ...args, website: "invalid" }));
   assert.throws(() => mapsQuery({ ...args, depth: "500" }));
   assert.throws(() => mapsQuery({ ...args, city: "https://example.org" }));
 });
@@ -79,6 +86,10 @@ test("Maps filters website links, landlines and duplicates", () => {
     { name: "Three", phone: "9876543211", website: true },
     { name: "Four", phone: "011 12345678", website: false },
   ];
-  assert.equal(contactsFromCards(rows, "test", true).length, 1);
-  assert.equal(contactsFromCards(rows, "test", false).length, 2);
+  assert.equal(contactsFromCards(rows, "test", "missing").length, 1);
+  assert.equal(contactsFromCards(rows, "test").length, 2);
+  assert.deepEqual(
+    contactsFromCards(rows, "test", "listed").map((c) => c.name),
+    ["Three"],
+  );
 });
