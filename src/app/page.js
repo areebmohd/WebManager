@@ -204,6 +204,8 @@ function Workspace({
   store,
   save: push,
   lock,
+  guest,
+  signIn,
   logout,
   status: cloudStatus,
   refresh,
@@ -250,6 +252,7 @@ function Workspace({
     lock(Boolean(item));
   }, [item, lock]);
   async function save(data) {
+    if (guest) return signIn();
     if (item && item.revision !== store.revision)
       throw Error("Changes arrived from another device. Reopen this record.");
     await push(data);
@@ -264,6 +267,11 @@ function Workspace({
     window.scrollTo(0, 0);
   }
   function edit(key, row) {
+    if (guest) {
+      menu(false);
+      setQuick(false);
+      return signIn();
+    }
     setQuick(false);
     warn("");
     if (
@@ -526,14 +534,24 @@ function Workspace({
           ))}
         </nav>
         <div className="sidefoot">
-          <button disabled={cloudStatus === "Saving\u2026"} onClick={logout}>
-            Sign out
+          <button
+            disabled={cloudStatus === "Saving\u2026"}
+            onClick={
+              guest
+                ? () => {
+                    menu(false);
+                    signIn();
+                  }
+                : logout
+            }
+          >
+            {guest ? "Sign in" : "Sign out"}
           </button>
           <div className="profile">
             <span className="avatar">AW</span>
             <span>
-              Ashu Websites
-              <small>{cloudStatus}</small>
+              {guest ? "Guest preview" : "Ashu Websites"}
+              <small>{guest ? "Read only" : cloudStatus}</small>
             </span>
           </div>
         </div>
@@ -584,15 +602,21 @@ function Workspace({
               )}
             </div>
           )}
-          <button
-            className="icon schedule"
-            title="Due now"
-            aria-label="Due now"
-            onClick={() => go("calendar", "Due now")}
-          >
-            <CalendarClock />
-            {due.length > 0 && <i />}
-          </button>
+          {guest ? (
+            <button className="primary login-trigger" onClick={signIn}>
+              Sign in
+            </button>
+          ) : (
+            <button
+              className="icon schedule"
+              title="Due now"
+              aria-label="Due now"
+              onClick={() => go("calendar", "Due now")}
+            >
+              <CalendarClock />
+              {due.length > 0 && <i />}
+            </button>
+          )}
         </div>
         <main>
           {notice}
@@ -602,7 +626,7 @@ function Workspace({
               <button onClick={refresh}>Refresh</button>
             </div>
           )}
-          {!store.revision && tab === "overview" && (
+          {!guest && !store.revision && tab === "overview" && (
             <div className="banner">
               New cloud workspace. Already have local projects?
               <button onClick={() => go("storage")}>Import browser data</button>
@@ -612,23 +636,28 @@ function Workspace({
             <div>
               <h1>{globalSearch ? "Search results" : nav[tab][0]}</h1>
               <p>
-                {tab === "overview"
-                  ? new Date(today + "T12:00:00").toLocaleDateString("en-IN", {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })
-                  : {
-                      clients: "Contacts, relationships and follow-ups",
-                      projects: "Website delivery, pricing and maintenance",
-                      tasks: "Track work across your projects",
-                      payments:
-                        "Payments received for projects and maintenance",
-                      calendar:
-                        "Follow-ups, deadlines and renewals in date order",
-                      storage: "Manage your private workspace",
-                    }[tab]}
+                {guest && tab === "overview"
+                  ? "Guest preview. Sign in to manage your workspace."
+                  : tab === "overview"
+                    ? new Date(today + "T12:00:00").toLocaleDateString(
+                        "en-IN",
+                        {
+                          weekday: "long",
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        },
+                      )
+                    : {
+                        clients: "Contacts, relationships and follow-ups",
+                        projects: "Website delivery, pricing and maintenance",
+                        tasks: "Track work across your projects",
+                        payments:
+                          "Payments received for projects and maintenance",
+                        calendar:
+                          "Follow-ups, deadlines and renewals in date order",
+                        storage: "Manage your private workspace",
+                      }[tab]}
               </p>
             </div>
             {tab !== "storage" && (
@@ -710,7 +739,34 @@ function Workspace({
               </div>
             </>
           ) : tab === "storage" ? (
-            <Storage db={db} save={save} edit={edit} />
+            guest ? (
+              <div className="storage">
+                {[
+                  [
+                    "Workspace backup",
+                    "Download backups or restore saved work.",
+                  ],
+                  [
+                    "Previous browser workspace",
+                    "Import projects stored on this device.",
+                  ],
+                  [
+                    "Previous CRM contacts",
+                    "Review and import contacts from the previous CRM.",
+                  ],
+                ].map(([title, description]) => (
+                  <section key={title}>
+                    <h2>{title}</h2>
+                    <p>{description}</p>
+                    <button className="secondary" onClick={signIn}>
+                      Sign in to continue
+                    </button>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <Storage db={db} save={save} edit={edit} />
+            )
           ) : (
             <>
               <div className="filters">

@@ -19,7 +19,7 @@ Set MONGODB_URI in .env.local and run the following once for a **new** database 
 
     node --env-file=.env.local scripts/setup-owner.mjs
 
-The setup command creates a random owner key in the ignored .env.local file if needed, stores its digest in ashu_websites.webmanager_access and sets up expiry for sessions. Existing owners are never reset by this command. Save the WEBMANAGER_BACKUP_KEY value in a password manager. Sign in with that value on each trusted device. Never put either secret in client code or Git. Hosted instances require HTTPS and a server-side MONGODB_URI pointing to the same database. The remote app uses the owner digest from MongoDB.
+Set WM_OWNER_EMAIL and WM_OWNER_PASSWORD in the local process environment before running setup. Clear them afterwards. Setup saves a salted password hash in MongoDB and generates a recovery key in .env.local on first use. Keep WEBMANAGER_BACKUP_KEY private. Pass --reset with the original key configured to replace credentials and revoke sessions. Hosted instances require HTTPS and a server-side MONGODB_URI pointing to the same database. Visitors can browse empty sections and email the operator to request access. There is no public registration.
 
 The app keeps a seven-day HTTP-only session. Sign out when finished. On an Atlas SRV/TXT DNS refusal the Node process retries using Cloudflare and Google DNS. System network settings stay unchanged.
 

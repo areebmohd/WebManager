@@ -1190,33 +1190,64 @@ textarea {
     flex-basis: 100%;
   }
 }
-.signin {
+
+.login-trigger {
+  flex: none;
+  white-space: nowrap;
+}
+.no-search + .login-trigger {
+  margin-left: auto;
+}
+dialog.signin {
   max-width: 430px;
-  padding: 10vh 0;
 }
-.signin section {
-  padding: 32px;
-  box-shadow: 0 14px 50px #0000004d;
-}
-.signin .brand {
-  padding: 0;
-  margin-bottom: 32px;
-}
-.signin h1 {
-  font-size: 24px;
-  margin-bottom: 8px;
-}
-.signin label,
-.signin .primary {
-  display: block;
-  width: 100%;
-  margin: 22px 0 0;
-}
-.signin .primary {
+.signin header {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.signin form {
+  padding: 24px;
+  display: grid;
+  gap: 20px;
+}
+.signin input {
+  width: 100%;
+  display: block;
+  margin-top: 7px;
+}
+.password-field {
+  position: relative;
+}
+.password-field input {
+  padding-right: 46px;
+}
+.password-field button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+}
+.signin a {
+  color: #93b8ff;
+  overflow-wrap: anywhere;
+}
+.signin p {
+  line-height: 1.7;
 }
 .signin [role="alert"] {
-  margin-top: 14px;
+  color: #ff9aab;
+}
+@media (max-width: 500px) {
+  .top .login-trigger {
+    padding: 0 12px;
+  }
+  .top:has(.login-trigger) .crumb.no-search {
+    display: none;
+  }
 }
 form[inert] {
   opacity: 0.65;

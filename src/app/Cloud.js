@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { validate, migrate, storageKey } from "../lib/work";
-import { Cloud, KeyRound } from "lucide-react";
+import { Cloud, Eye, EyeOff, X } from "lucide-react";
 
 export async function request(action, payload = {}) {
   const response = await fetch("/api/sync", {
@@ -22,7 +22,81 @@ export function previousWorkspace() {
   return old ? migrate({ version: 1, projects: JSON.parse(old) }) : null;
 }
 
+const preview = { db: migrate({ version: 1, projects: [] }), revision: 0 };
+function Login({ close, login, busy, message }) {
+  const ref = useRef(null);
+  const [visible, show] = useState(false);
+  useEffect(() => {
+    ref.current.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="signin"
+      aria-labelledby="login-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <header>
+        <h2 id="login-title">Sign in to WebManager</h2>
+        <button
+          type="button"
+          aria-label="Close"
+          disabled={busy}
+          onClick={close}
+        >
+          <X />
+        </button>
+      </header>
+      <form onSubmit={login}>
+        <label>
+          Email address
+          <input
+            name="email"
+            type="email"
+            required
+            autoComplete="username"
+            placeholder="you@example.com"
+          />
+        </label>
+        <div className="password-field">
+          <label>
+            Password
+            <input
+              name="password"
+              required
+              type={visible ? "text" : "password"}
+              maxLength={256}
+              autoComplete="current-password"
+            />
+          </label>
+          <button
+            type="button"
+            aria-label={visible ? "Hide password" : "Show password"}
+            onClick={() => show(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </button>
+        </div>
+        {message && <p role="alert">{message}</p>}
+        <button disabled={busy} className="primary">
+          {busy ? "Signing in..." : "Sign in"}
+        </button>
+        <p>
+          Need an account? Email us to request one.
+          <br />
+          <a href="mailto:ashu9105628720@gmail.com?subject=WebManager%20account%20request">
+            ashu9105628720@gmail.com
+          </a>
+        </p>
+      </form>
+    </dialog>
+  );
+}
 export default function CloudWorkspace({ Content }) {
+  const [loginOpen, openLogin] = useState(false);
   const [store, setStore] = useState(null);
   const [status, setStatus] = useState("Opening workspace…");
   const [message, setMessage] = useState("");
@@ -41,6 +115,7 @@ export default function CloudWorkspace({ Content }) {
           : migrate({ version: 1, projects: [] });
         setStore({ db, revision: result.revision });
       }
+      openLogin(false);
       setStatus("Synced");
       setMessage("");
     } catch (err) {
@@ -63,14 +138,18 @@ export default function CloudWorkspace({ Content }) {
   }, [load]);
   async function login(e) {
     e.preventDefault();
-    const key = e.target.elements.key.value;
+    const fields = new FormData(e.currentTarget);
+    generation.current++;
     setBusy(true);
     setMessage("");
     try {
-      await request("login", { key });
+      await request("login", {
+        email: fields.get("email"),
+        password: fields.get("password"),
+      });
       await load();
     } catch (err) {
-      setMessage(err.status === 401 ? "Incorrect owner key." : err.message);
+      setMessage(err.message);
     } finally {
       setBusy(false);
     }
@@ -129,52 +208,19 @@ export default function CloudWorkspace({ Content }) {
       pending.current = false;
     }
   }
-  if (!store)
-    return (
-      <main className="signin">
-        <section>
-          <div className="brand">
-            <span>W</span>WebManager
-          </div>
-          {status === "Sign in" ? (
-            <form onSubmit={login}>
-              <h1>Owner sign in</h1>
-              <p>Access your private client workspace on this device.</p>
-              <label>
-                Owner key
-                <input
-                  name="key"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  placeholder="Enter your private key"
-                />
-              </label>
-              <button disabled={busy} className="primary">
-                <KeyRound />
-                {busy ? "Connecting…" : "Sign in"}
-              </button>
-            </form>
-          ) : (
-            <p>{status}</p>
-          )}
-          {message && <p role="alert">{message}</p>}
-          {status === "Offline" && (
-            <button className="secondary" onClick={() => load()}>
-              Retry
-            </button>
-          )}
-        </section>
-      </main>
-    );
   const props = {
-    store,
+    store: store || preview,
+    guest: !store,
+    signIn: () => {
+      setMessage("");
+      openLogin(true);
+    },
     save,
     lock,
     logout,
     status,
     refresh,
-    notice: message && (
+    notice: !loginOpen && message && (
       <p role="alert">
         {message}
         <button disabled={locked} onClick={refresh}>
@@ -183,5 +229,20 @@ export default function CloudWorkspace({ Content }) {
       </p>
     ),
   };
-  return <Content {...props} />;
+  return (
+    <>
+      <Content key={store ? "owner" : "guest"} {...props} />
+      {loginOpen && !store && (
+        <Login
+          login={login}
+          close={() => {
+            openLogin(false);
+            setMessage("");
+          }}
+          message={message}
+          busy={busy}
+        />
+      )}
+    </>
+  );
 }

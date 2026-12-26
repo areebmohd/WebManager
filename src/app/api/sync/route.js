@@ -1,8 +1,9 @@
 import { database } from "@/lib/mongodb";
 import { validate } from "@/lib/work";
 import { cookies } from "next/headers";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
+import { verifyPassword } from "@/lib/password";
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const lifetime = 7 * 24 * 3600;
 function reply(body, status = 200) {
@@ -26,8 +27,7 @@ export async function POST(request) {
     return reply({ error: "MongoDB is not configured." }, 503);
   const jar = await cookies();
   const token = jar.get("wm_session")?.value;
-  const unauthorized = () =>
-    reply({ error: "Sign in with your owner key." }, 401);
+  const unauthorized = () => reply({ error: "Please sign in." }, 401);
   if (!token && body.action !== "login") return unauthorized();
   try {
     const db = await database();
@@ -36,9 +36,32 @@ export async function POST(request) {
       const owner = await access.findOne({ _id: "owner" });
       if (!owner)
         return reply({ error: "Owner access has not been configured." }, 503);
-      const key = typeof body.key === "string" ? body.key.trim() : "";
-      if (!timingSafeEqual(Buffer.from(digest(key)), Buffer.from(owner.digest)))
-        return unauthorized();
+
+      const email =
+        typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const ip = request.headers.get("x-vercel-forwarded-for") || "local";
+      const bucket =
+        "attempt:" + digest(ip) + ":" + Math.floor(Date.now() / 600000);
+      const attempts = await access.findOneAndUpdate(
+        { _id: bucket },
+        {
+          $inc: { count: 1 },
+          $setOnInsert: { expires: new Date(Date.now() + 1200000) },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
+      if (attempts.count > 10)
+        return reply(
+          { error: "Too many attempts. Try again in 10 minutes." },
+          429,
+        );
+      if (
+        !(await verifyPassword(body.password, owner.passwordHash)) ||
+        !email ||
+        email !== owner.email
+      )
+        return reply({ error: "Incorrect email or password." }, 401);
+      await access.deleteOne({ _id: bucket });
       const session = randomBytes(32).toString("base64url");
       await access.insertOne({
         _id: digest(session),
