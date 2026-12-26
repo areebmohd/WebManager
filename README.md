@@ -1,6 +1,6 @@
 ﻿# WebManager
 
-Single-owner workspace for website clients, projects, tasks, INR receipts and renewals. Built with Next.js App Router. The former scraper, outreach service and anonymous sync endpoint are retired.
+Single-owner workspace for website clients, projects, tasks, INR receipts and renewals. Built with Next.js App Router. The previous Puppeteer service and anonymous endpoint are retired.
 
 ## Local use
 
@@ -32,3 +32,11 @@ In Data & backup, use Import browser data once in the original browser profile a
 ## Checks
 
 Run `npm test`, `npm run lint` and `npm run build` before publishing.
+
+## Sales
+
+After signing in, use Contact scraper to search an Indian city and category or import a CSV, vCard, saved HTML page or previous CRM list. Review the results before saving. The local file limit is 2 MB. Only selected records are saved to the workspace. National ten-digit numbers default to India. Check international prefixes and extracted names before use.
+
+Directory searches send the city to Nominatim and a geographic area and category to Overpass (private.coffee with a maps.mail.ru fallback). Results depend on published OpenStreetMap phone tags. This is a manual lookup limited to 500 listings and 100 numbers, with a 10-second cooldown and a day of caching. Map data copyright OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright.
+
+WhatsApp outreach opens an individual draft after permission is recorded. Send in WhatsApp and update the outcome manually. The saved template supports {name}. Converting a lead moves it to Clients. Leads and the shared template are part of the workspace backup.

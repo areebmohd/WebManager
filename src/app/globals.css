@@ -1358,3 +1358,119 @@ form[inert] {
   opacity: 0.65;
   cursor: wait;
 }
+
+.sales,
+.sales-grid,
+.sales section,
+.sales form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+.sales-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.sales section > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sales section {
+  gap: 14px;
+}
+.sales h2,
+.lead-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sales h2 svg {
+  color: var(--blue);
+}
+.sales header {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sales .link {
+  justify-self: start;
+  font-size: 13px;
+}
+.sales .banner {
+  margin: 0;
+}
+.sales input[type="file"] {
+  font-size: 12px;
+  overflow: hidden;
+}
+.sales input::file-selector-button {
+  border: none;
+  background: var(--glow);
+  color: #c7d2fe;
+  border-radius: 7px;
+  padding: 8px 12px;
+  cursor: pointer;
+  margin-right: 10px;
+}
+.lead-check {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+}
+.lead-check input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  margin: 0;
+  padding: 0;
+}
+.lead-list {
+  max-height: 410px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.lead-list button {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  padding: 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.lead-list small {
+  color: var(--muted);
+  display: block;
+  margin-top: 3px;
+}
+.lead-list button:hover,
+.lead-list .chosen {
+  background: var(--glow);
+}
+.message-preview {
+  background: #10b98118;
+  border: 1px solid #10b98140;
+  border-radius: 12px;
+  padding: 14px;
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.sales .whatsapp {
+  background: #047857;
+}
+.sales .whatsapp:hover {
+  background: #065f46;
+}
+@media (max-width: 820px) {
+  .sales-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lead-list {
+    max-height: 250px;
+  }
+}
+@media (max-width: 620px) {
+  .heading:has(.add) h1 {
+    overflow-wrap: anywhere;
+  }
+}

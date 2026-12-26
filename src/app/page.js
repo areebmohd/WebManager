@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import {
+  ContactRound,
+  MessageCircle,
   LayoutDashboard,
   Users,
   FolderKanban,
@@ -36,11 +38,14 @@ import {
 import Editor from "./Editor";
 import CloudWorkspace from "./Cloud";
 import Storage from "./Storage";
+import Outreach from "./Outreach";
 const nav = {
   overview: ["Overview", LayoutDashboard],
   clients: ["Clients", Users],
   projects: ["Projects", FolderKanban],
   tasks: ["Tasks", ListChecks],
+  leads: ["Contact scraper", ContactRound],
+  outreach: ["WhatsApp outreach", MessageCircle],
   payments: ["Payments", Wallet],
   calendar: ["Schedule", CalendarClock],
   storage: ["Data & backup", Database],
@@ -212,6 +217,7 @@ function Workspace({
   notice,
 }) {
   const db = store.db;
+  const [leadId, pickLead] = useState("");
   const [tab, setTab] = useState("overview");
   const [query, search] = useState("");
   const [filter, setFilter] = useState("");
@@ -310,7 +316,14 @@ function Workspace({
     ],
     ["Open tasks", tasks.length, ListChecks, "tasks", "Open"],
   ];
-  const action = singular[tab] ? tab : tab === "calendar" ? "tasks" : "clients";
+  const sales = ["leads", "outreach"].includes(tab);
+  const action = sales
+    ? "leads"
+    : singular[tab]
+      ? tab
+      : tab === "calendar"
+        ? "tasks"
+        : "clients";
   const term = query.trim().toLowerCase();
   function matches(k, r) {
     const p = r.projectId ? project(r.projectId) : null;
@@ -521,6 +534,7 @@ function Workspace({
           {Object.entries(nav).map(([id, [title, Icon]]) => (
             <div key={id}>
               {id === "overview" && <small>Workspace</small>}
+              {id === "leads" && <small>Sales</small>}
               {id === "payments" && <small>Business</small>}
               <button
                 className={tab === id ? "selected" : ""}
@@ -649,6 +663,8 @@ function Workspace({
                         },
                       )
                     : {
+                        leads: "Find businesses or import contacts to review.",
+                        outreach: "Personalise messages and track replies.",
                         clients: "Contacts, relationships and follow-ups",
                         projects: "Website delivery, pricing and maintenance",
                         tasks: "Track work across your projects",
@@ -666,7 +682,9 @@ function Workspace({
                   <Plus />
                   {action === "payments"
                     ? "Record payment"
-                    : "New " + singular[action]}
+                    : sales
+                      ? "New lead"
+                      : "New " + singular[action]}
                 </button>
                 <button
                   className="primary more"
@@ -749,6 +767,22 @@ function Workspace({
                 {list("calendar", 5)}
               </div>
             </>
+          ) : sales ? (
+            <Outreach
+              key={tab}
+              {...{
+                tab,
+                guest,
+                signIn,
+                db,
+                save,
+                edit,
+                term,
+                go,
+                id: leadId,
+                pick: pickLead,
+              }}
+            />
           ) : tab === "storage" ? (
             guest ? (
               <div className="storage">

@@ -1,3 +1,4 @@
+import { phoneNumber, outcomes } from "./leads.js";
 import { z } from "zod";
 export const stages = [
   "Proposal",
@@ -15,7 +16,13 @@ export const types = [
   "Online store",
   "Custom web app",
 ];
-export const collections = ["clients", "projects", "tasks", "payments"];
+export const collections = [
+  "clients",
+  "projects",
+  "tasks",
+  "payments",
+  "leads",
+];
 export const storageKey = "webmanager.workspace.v2";
 export const newId = () => crypto.randomUUID();
 export const now = () => {
@@ -66,6 +73,22 @@ const siteUrl = optional.refine(
 const base = { id: required, notes: optional };
 const schema = z.object({
   version: z.literal(2),
+  template: text.max(1500).default(""),
+  leads: z
+    .array(
+      z.object({
+        ...base,
+        name: required,
+        phone: required
+          .refine((x) => !!phoneNumber(x), "Enter a valid phone number.")
+          .transform(phoneNumber),
+        source: optional,
+        consent: z.boolean().default(false),
+        outcome: z.enum(outcomes).default("New"),
+        sent: date,
+      }),
+    )
+    .default([]),
   clients: z.array(
     z.object({
       ...base,
@@ -121,6 +144,8 @@ export function validate(data) {
   for (const key of collections)
     if (new Set(db[key].map((x) => x.id)).size !== db[key].length)
       throw Error("Duplicate record ID.");
+  if (new Set(db.leads.map((l) => l.phone)).size !== db.leads.length)
+    throw Error("This number is already in your leads.");
   const clients = new Set(db.clients.map((x) => x.id)),
     projects = new Set(db.projects.map((x) => x.id));
   if (db.projects.some((p) => !clients.has(p.clientId)))

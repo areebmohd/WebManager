@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { extract } from "../src/lib/extract.js";
+import { draftLink, uniqueContacts, phoneNumber } from "../src/lib/leads.js";
+import { validate } from "../src/lib/work.js";
+import { directory } from "../src/lib/directory.js";
+test("CSV, vCard and HTML extraction normalise and deduplicate phone numbers", () => {
+  const csv = extract(
+    'Name,Phone\n"School, East",9876543210\nDuplicate,+91 98765 43210',
+    "test.csv",
+  );
+  assert.equal(csv.length, 1);
+  assert.equal(csv[0].name, "School, East");
+  assert.equal(csv[0].phone, "919876543210");
+  const vcf = extract(
+    "BEGIN:VCARD\r\nFN:Test school\r\nTEL;TYPE=cell:tel:+919876543210\r\nEND:VCARD",
+    "test.vcf",
+  );
+  assert.equal(vcf[0].name, "Test school");
+  assert.equal(uniqueContacts(vcf, csv).length, 0);
+  const html = extract(
+    '<h2>Test &amp; Co</h2><a href="tel:+91-9876543210">Call</a><script>9876543211</script>',
+    "a.html",
+  );
+  assert.equal(html.length, 1);
+  assert.equal(html[0].name, "Test & Co");
+  assert.equal(phoneNumber("abc123"), "");
+  assert.equal(phoneNumber("+44 207 123 4567"), "442071234567");
+});
+test("draft links require permission, a valid recipient and an eligible outcome", () => {
+  const l = { phone: "9876543210", outcome: "New" };
+  assert.equal(draftLink(l, "Hello"), "");
+  l.consent = true;
+  assert.equal(
+    draftLink(l, "A & B"),
+    "https://wa.me/919876543210?text=A%20%26%20B",
+  );
+  assert.equal(draftLink({ ...l, outcome: "Do not contact" }, "Hello"), "");
+  assert.equal(draftLink({ ...l, outcome: "Not interested" }, "Hello"), "");
+});
+test("old backups open without leads and duplicate lead numbers are rejected", () => {
+  const db = validate({
+    version: 2,
+    clients: [],
+    projects: [],
+    payments: [],
+    tasks: [],
+  });
+  assert.deepEqual(db.leads, []);
+  const lead = { id: "lead", name: "Name", phone: "9876543210" };
+  const saved = validate({ ...db, leads: [lead], template: "Hi {name}" });
+  assert.equal(saved.leads[0].consent, false);
+  assert.equal(saved.template, "Hi {name}");
+  assert.throws(() =>
+    validate({
+      ...db,
+      leads: [lead, { ...lead, id: "other", phone: "+91 9876543210" }],
+    }),
+  );
+});
+test("directory rejects invalid inputs before calling the map provider", async () => {
+  await assert.rejects(directory(null, "Delhi", "constructor"));
+  await assert.rejects(directory(null, "Delhi;", "Shops"));
+});

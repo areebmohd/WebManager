@@ -1,3 +1,4 @@
+import { directory } from "@/lib/directory";
 import { database } from "@/lib/mongodb";
 import { validate } from "@/lib/work";
 import { cookies } from "next/headers";
@@ -21,7 +22,11 @@ export async function POST(request) {
   )
     return reply({ error: "Invalid request." }, 403);
   const body = await request.json().catch(() => null);
-  if (!["login", "logout", "load", "save", "contacts"].includes(body?.action))
+  if (
+    !["login", "logout", "load", "save", "contacts", "directory"].includes(
+      body?.action,
+    )
+  )
     return reply({ error: "Unknown operation." }, 400);
   if (!process.env.MONGODB_URI)
     return reply({ error: "MongoDB is not configured." }, 503);
@@ -87,6 +92,25 @@ export async function POST(request) {
     }
     if (!(await access.findOne({ _id: id, expires: { $gt: new Date() } })))
       return unauthorized();
+    if (body.action === "directory") {
+      try {
+        return reply({
+          contacts: await directory(db, body.city, body.category),
+        });
+      } catch (error) {
+        return reply(
+          {
+            error:
+              /^(City |Choose |Wait |Please wait|Map service |Incomplete map)/.test(
+                error.message,
+              )
+                ? error.message
+                : "Directory unavailable. Try again later or import a file.",
+          },
+          503,
+        );
+      }
+    }
     if (body.action === "contacts") {
       const contacts = await db
         .collection("leads")

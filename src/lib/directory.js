@@ -1,0 +1,99 @@
+import { categories, uniqueContacts } from "./leads.js";
+const headers = {
+  "User-Agent": "AshuWebManager/1.0 (+https://ashuwebmanager.vercel.app/)",
+  Accept: "application/json",
+};
+export async function directory(db, city, category) {
+  if (
+    typeof city !== "string" ||
+    !/^[\p{L}\p{M} .'-]{2,60}$/u.test(city) ||
+    typeof category !== "string" ||
+    !Object.hasOwn(categories, category)
+  )
+    throw Error("Choose a category and enter an Indian city.");
+  const cache = db.collection("webmanager_access");
+  const cityKey = "city:" + city.trim().toLowerCase();
+  const key = cityKey + ":" + category;
+  const get = (_id) => cache.findOne({ _id, expires: { $gt: new Date() } });
+  const put = (_id, fields, ttl) =>
+    cache.updateOne(
+      { _id },
+      { $set: { ...fields, expires: new Date(Date.now() + ttl) } },
+      { upsert: true },
+    );
+  const cached = await get(key);
+  if (cached) return cached.results;
+  try {
+    await cache.updateOne(
+      { _id: "directory-cooldown", expires: { $lte: new Date() } },
+      { $set: { expires: new Date(Date.now() + 10000) } },
+      { upsert: true },
+    );
+  } catch {
+    throw Error("Please wait 10 seconds before searching again.");
+  }
+  let location = await get(cityKey);
+  if (!location) {
+    const geo = await fetch(
+      "https://nominatim.openstreetmap.org/search?" +
+        new URLSearchParams({
+          city: city.trim(),
+          countrycodes: "in",
+          format: "jsonv2",
+          limit: "1",
+        }),
+      { headers, signal: AbortSignal.timeout(4500) },
+    );
+    if (!geo.ok) throw Error("City lookup unavailable. Try again later.");
+    const [first] = await geo.json();
+    if (!first) throw Error("City not found. Check the spelling.");
+    location = { lat: Number(first.lat), lon: Number(first.lon) };
+    await put(cityKey, location, 30 * 86400000);
+  }
+  const { lat, lon } = location;
+  const data =
+    "[out:json][timeout:5][maxsize:33554432];nwr(" +
+    [lat - 0.06, lon - 0.07, lat + 0.06, lon + 0.07]
+      .map((v) => v.toFixed(4))
+      .join(",") +
+    ")" +
+    categories[category] +
+    '["name"];out tags 500;';
+  let result;
+  for (const url of [
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  ]) {
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        body: new URLSearchParams({ data }),
+        headers,
+        signal: AbortSignal.timeout(6200),
+      });
+      if (response.ok) {
+        result = await response.json();
+        break;
+      }
+    } catch {
+      continue;
+    }
+  }
+  if (!result)
+    throw Error("Map service busy. Try again later or import a file.");
+  if (result.remark) throw Error("Incomplete map response. Try again later.");
+  const results = uniqueContacts(
+    result.elements.map(({ tags: t }) => ({
+      name: t.name,
+      phone:
+        t["contact:whatsapp"] ||
+        t["contact:mobile"] ||
+        t.mobile ||
+        t["contact:phone"] ||
+        t.phone,
+      source: "OpenStreetMap · " + city + " · " + category,
+    })),
+  ).slice(0, 100);
+  await put(key, { results }, 86400000);
+  return results;
+}
