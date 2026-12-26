@@ -60,27 +60,39 @@ export async function directory(db, city, category) {
     categories[category] +
     '["name"];out tags 500;';
   let result;
+  const failures = [];
   for (const url of [
+    "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   ]) {
     try {
-      const response = await fetch(url, {
-        method: "POST",
-        body: new URLSearchParams({ data }),
+      const post = url.includes("maps.mail.ru");
+      const params = new URLSearchParams({ data });
+      const response = await fetch(post ? url : url + "?" + params, {
+        ...(post ? { method: "POST", body: params } : {}),
         headers,
-        signal: AbortSignal.timeout(6200),
+        signal: AbortSignal.timeout(9000),
       });
       if (response.ok) {
-        result = await response.json();
-        break;
+        const body = await response.json();
+        if (!body.remark && Array.isArray(body.elements)) {
+          result = body;
+          break;
+        }
       }
-    } catch {
+      failures.push(response.status);
+    } catch (e) {
+      failures.push(e.name);
       continue;
     }
   }
   if (!result)
-    throw Error("Map service busy. Try again later or import a file.");
+    throw Error(
+      "Map service busy. Try later or import a file. (" +
+        failures.join(", ") +
+        ")",
+    );
   if (result.remark) throw Error("Incomplete map response. Try again later.");
   const results = uniqueContacts(
     result.elements.map(({ tags: t }) => ({

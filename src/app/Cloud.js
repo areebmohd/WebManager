@@ -7,7 +7,7 @@ export async function request(action, payload = {}) {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-WebManager": "1" },
     body: JSON.stringify({ action, ...payload }),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(action === "directory" ? 38000 : 20000),
   });
   const result = await response.json();
   if (!response.ok)
