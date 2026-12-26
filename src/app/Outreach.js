@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { MapPin, FileUp, MessageCircle, Search, UserPlus } from "lucide-react";
 import { request } from "./Cloud";
 import {
@@ -24,6 +24,10 @@ export default function Outreach({
   term,
   go,
 }) {
+  const [source, setSource] = useState("google");
+  const [scanning, setScanning] = useState(false);
+  const scan = useRef(null);
+  useEffect(() => () => scan.current?.abort(), []);
   const [busy, setBusy] = useState(false);
   const [notice, tell] = useState("");
   const [preview, review] = useState([]);
@@ -55,7 +59,13 @@ export default function Outreach({
     try {
       await job();
     } catch (e) {
-      tell(e.message);
+      tell(
+        e.name === "AbortError"
+          ? "Scan stopped."
+          : e.name === "TimeoutError"
+            ? "Scan timed out. Try a smaller depth."
+            : e.message,
+      );
     } finally {
       setBusy(false);
     }
@@ -81,9 +91,26 @@ export default function Outreach({
     const fields = new FormData(e.currentTarget);
     run(async () => {
       review([]);
-      inspect(
-        (await request("directory", Object.fromEntries(fields))).contacts,
-      );
+
+      const controller = new AbortController();
+      scan.current = controller;
+      setScanning(true);
+      try {
+        const result = await request(
+          "directory",
+          Object.fromEntries(fields),
+          AbortSignal.any([controller.signal, AbortSignal.timeout(82000)]),
+        );
+        inspect(result.contacts);
+        if (result.checked)
+          tell(
+            (current) =>
+              "Checked " + result.checked + " Google Maps listings. " + current,
+          );
+      } finally {
+        setScanning(false);
+        scan.current = null;
+      }
     });
   }
   function upload(e) {
@@ -156,31 +183,116 @@ export default function Outreach({
             </h2>
             <form onSubmit={lookup}>
               <label>
-                City in India
+                Source
+                <select
+                  disabled={busy}
+                  name="source"
+                  value={source}
+                  onChange={(e) => {
+                    setSource(e.target.value);
+                    review([]);
+                    tell("");
+                  }}
+                >
+                  <option value="google">Google Maps</option>
+                  <option value="osm">OpenStreetMap</option>
+                </select>
+              </label>
+              <label>
+                City or locality in India
                 <input
+                  disabled={busy}
                   name="city"
                   placeholder="Dehradun"
                   required={!guest}
                   maxLength={60}
                 />
               </label>
-              <label>
-                Category
-                <select name="category">
-                  {Object.keys(categories).map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-              <button disabled={busy} className="primary">
-                <Search />
-                Search listings
-              </button>
+              {source === "google" ? (
+                <>
+                  <label>
+                    Business category
+                    <input
+                      disabled={busy}
+                      name="category"
+                      list="map-types"
+                      defaultValue="Coaching centres"
+                      maxLength={80}
+                      required={!guest}
+                    />
+                  </label>
+                  <datalist id="map-types">
+                    {[
+                      "Coaching centres",
+                      "Schools",
+                      "Colleges",
+                      "Shops",
+                      "Clinics",
+                      "Salons",
+                      "Restaurants",
+                      "Hotels",
+                      "Gyms",
+                      "Jewellery shops",
+                      "Furniture shops",
+                      "Electronics shops",
+                    ].map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                  <label>
+                    Scan depth
+                    <select disabled={busy} name="depth" defaultValue="5">
+                      <option value="2">Quick - 2 scrolls</option>
+                      <option value="5">Standard - 5 scrolls</option>
+                      <option value="10">Deep - 10 scrolls</option>
+                    </select>
+                  </label>
+                  <label className="lead-check">
+                    <input
+                      disabled={busy}
+                      type="checkbox"
+                      name="onlyMissing"
+                      defaultChecked
+                    />
+                    Only businesses without a listed website
+                  </label>
+                </>
+              ) : (
+                <label>
+                  Category
+                  <select name="category">
+                    {Object.keys(categories).map((k) => (
+                      <option key={k}>{k}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {scanning ? (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => scan.current?.abort()}
+                >
+                  Stop scan
+                </button>
+              ) : (
+                <button disabled={busy} className="primary">
+                  <Search />
+                  {source === "google" ? "Scan Google Maps" : "Search listings"}
+                </button>
+              )}
             </form>
-            <p>
-              Up to 500 nearby listings checked per search. Only published
-              numbers appear. Coverage varies by city.
-            </p>
+            {source === "google" ? (
+              <p>
+                Checks public listing cards for Indian mobile numbers. Review
+                each match before saving.
+              </p>
+            ) : (
+              <p>
+                Up to 500 nearby listings checked per search. Only published
+                numbers appear. Coverage varies by city.
+              </p>
+            )}
           </section>
           <section>
             <h2>
@@ -230,7 +342,13 @@ export default function Outreach({
       )}
       {(busy || notice) && (
         <p className="banner" role="status">
-          {busy ? "Working…" : notice}
+          {scanning
+            ? "Searching " +
+              (source === "google" ? "Google Maps" : "OpenStreetMap") +
+              "..."
+            : busy
+              ? "Working…"
+              : notice}
         </p>
       )}
       {!!preview.length && (
@@ -451,17 +569,19 @@ export default function Outreach({
           )}
         </section>
       </div>
-      <small>
-        Map listings ©{" "}
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          target="_blank"
-          rel="noreferrer"
-        >
-          OpenStreetMap contributors
-        </a>{" "}
-        · ODbL
-      </small>
+      {source === "osm" && (
+        <small>
+          Map listings ©{" "}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+          >
+            OpenStreetMap contributors
+          </a>{" "}
+          · ODbL
+        </small>
+      )}
     </div>
   );
 }

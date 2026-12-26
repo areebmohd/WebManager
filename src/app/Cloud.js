@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { validate, migrate, storageKey } from "../lib/work";
 import { Cloud, Eye, EyeOff, X } from "lucide-react";
 
-export async function request(action, payload = {}) {
+export async function request(action, payload = {}, signal) {
   const response = await fetch("/api/sync", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-WebManager": "1" },
     body: JSON.stringify({ action, ...payload }),
-    signal: AbortSignal.timeout(action === "directory" ? 38000 : 20000),
+    signal:
+      signal || AbortSignal.timeout(action === "directory" ? 38000 : 20000),
   });
   const result = await response.json();
   if (!response.ok)

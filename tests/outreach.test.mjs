@@ -1,3 +1,4 @@
+import { mapsQuery, contactsFromCards } from "../src/lib/googleMaps.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { extract } from "../src/lib/extract.js";
@@ -61,4 +62,23 @@ test("old backups open without leads and duplicate lead numbers are rejected", (
 test("directory rejects invalid inputs before calling the map provider", async () => {
   await assert.rejects(directory(null, "Delhi", "constructor"));
   await assert.rejects(directory(null, "Delhi;", "Shops"));
+});
+
+test("Maps scans stay on the fixed search URL and reject invalid depths", () => {
+  const args = { city: "Dehradun", category: "Coaching centres", depth: "5" };
+  const q = mapsQuery(args);
+  assert.equal(new URL(q.url).hostname, "www.google.com");
+  assert.equal(q.depth, 5);
+  assert.throws(() => mapsQuery({ ...args, depth: "500" }));
+  assert.throws(() => mapsQuery({ ...args, city: "https://example.org" }));
+});
+test("Maps filters website links, landlines and duplicates", () => {
+  const rows = [
+    { name: "One", phone: "098765 43210", website: false },
+    { name: "Two", phone: "+91 98765 43210", website: false },
+    { name: "Three", phone: "9876543211", website: true },
+    { name: "Four", phone: "011 12345678", website: false },
+  ];
+  assert.equal(contactsFromCards(rows, "test", true).length, 1);
+  assert.equal(contactsFromCards(rows, "test", false).length, 2);
 });

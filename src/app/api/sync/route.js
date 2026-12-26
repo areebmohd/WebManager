@@ -1,3 +1,4 @@
+import { googleMaps } from "@/lib/googleMaps";
 import { directory } from "@/lib/directory";
 import { database } from "@/lib/mongodb";
 import { validate } from "@/lib/work";
@@ -5,6 +6,7 @@ import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 
 import { verifyPassword } from "@/lib/password";
+export const maxDuration = 90;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const lifetime = 7 * 24 * 3600;
 function reply(body, status = 200) {
@@ -94,6 +96,8 @@ export async function POST(request) {
       return unauthorized();
     if (body.action === "directory") {
       try {
+        if (body.source === "google")
+          return reply(await googleMaps(db, body, request.signal));
         return reply({
           contacts: await directory(db, body.city, body.category),
         });
@@ -101,11 +105,13 @@ export async function POST(request) {
         return reply(
           {
             error:
-              /^(City |Choose |Wait |Please wait|Map service |Incomplete map)/.test(
+              /^(Google Maps |City |Choose |Wait |Please wait|Map service |Incomplete map)/.test(
                 error.message,
               )
                 ? error.message
-                : "Directory unavailable. Try again later or import a file.",
+                : body.source === "google"
+                  ? "Google Maps could not load. Try a shorter scan or another source."
+                  : "Directory unavailable. Try again later or import a file.",
           },
           503,
         );
