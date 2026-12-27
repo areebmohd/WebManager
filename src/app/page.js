@@ -72,6 +72,11 @@ const groups = [
   },
   { label: "Sales", icon: Megaphone, pages: ["leads", "outreach"] },
 ];
+const shortLabels = {
+  leads: "Contacts",
+  outreach: "WhatsApp",
+  storage: "Backup",
+};
 function MobileNavigation({ tab, go }) {
   const current = groups.find((group) => group.pages.includes(tab));
   return (
@@ -84,7 +89,7 @@ function MobileNavigation({ tab, go }) {
               aria-current={tab === id ? "page" : undefined}
               onClick={() => go(id)}
             >
-              {nav[id][0]}
+              {shortLabels[id] ?? nav[id][0]}
             </button>
           ))}
         </nav>
@@ -290,6 +295,7 @@ function Workspace({
   const [quick, setQuick] = useState(false);
   const [error, warn] = useState("");
   const [today, setToday] = useState(now);
+  const content = useRef(null);
   const searchBox = useRef(null);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1041px)");
@@ -342,6 +348,7 @@ function Workspace({
     menu(false);
     setQuick(false);
     warn("");
+    content.current?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }
   function edit(key, row) {
@@ -678,7 +685,7 @@ function Workspace({
           </div>
         </div>
       </aside>
-      <div className="body">
+      <div ref={content} className="body">
         <div className="top">
           <button
             className="mobile"
