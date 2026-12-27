@@ -6,10 +6,42 @@ import {
   MessageCircle,
   Search,
   UserPlus,
+  X,
 } from "lucide-react";
 import { request } from "./Cloud";
 import { draftLink, uniqueContacts, outcomes, phoneNumber } from "../lib/leads";
 import { newId, now } from "../lib/work";
+
+function ContactNotes({ contact, dismiss }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="contact-notes-title"
+      className="contact-notes"
+      onKeyDown={(e) => e.stopPropagation()}
+      onClose={dismiss}
+    >
+      <header>
+        <h2 id="contact-notes-title">Contact notes</h2>
+        <button
+          type="button"
+          aria-label="Close notes"
+          onClick={() => dialog.current.close()}
+        >
+          <X />
+        </button>
+      </header>
+      <div>
+        <b>{contact.name}</b>
+        <p>{contact.notes}</p>
+      </div>
+    </dialog>
+  );
+}
 
 export default function Outreach({
   draft,
@@ -27,6 +59,8 @@ export default function Outreach({
   term,
   go,
 }) {
+  const [notesId, setNotesId] = useState(null);
+  const notesContact = notesId && db.leads.find((l) => l.id === notesId);
   const [scanning, setScanning] = useState(false);
   const scan = useRef(null);
   useEffect(() => () => scan.current?.abort(), []);
@@ -186,6 +220,9 @@ export default function Outreach({
   }
   return (
     <div className="sales">
+      {notesContact && (
+        <ContactNotes contact={notesContact} dismiss={() => setNotesId(null)} />
+      )}
       {scrape && (
         <div className="sales-grid tools-grid">
           <section>
@@ -397,7 +434,16 @@ export default function Outreach({
               <div>
                 <b>{l.name}</b>
                 <p>+{l.phone}</p>
-                {l.notes && <p>{l.notes}</p>}
+                {l.notes?.trim() && (
+                  <button
+                    type="button"
+                    className="link view-notes"
+                    aria-haspopup="dialog"
+                    onClick={() => setNotesId(l.id)}
+                  >
+                    View notes
+                  </button>
+                )}
               </div>
               <div>
                 <small>{sourceType(l)}</small>
@@ -510,7 +556,7 @@ export default function Outreach({
           </p>
           {lead && (
             <>
-              <label>
+              <label className="recipient-field">
                 Outreach status
                 <select
                   disabled={busy}
