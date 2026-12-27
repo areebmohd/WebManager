@@ -2,6 +2,9 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ContactRound,
+  Layers,
+  BriefcaseBusiness,
+  Megaphone,
   MessageCircle,
   LogIn,
   LogOut,
@@ -41,6 +44,7 @@ import { clientChat } from "../lib/leads";
 import useMessageDraft from "./useMessageDraft";
 import Editor from "./Editor";
 import CloudWorkspace from "./Cloud";
+import InstallApp from "./InstallApp";
 import Storage from "./Storage";
 import Outreach from "./Outreach";
 const nav = {
@@ -54,6 +58,55 @@ const nav = {
   calendar: ["Schedule", CalendarClock],
   storage: ["Data & backup", Database],
 };
+const groups = [
+  { label: "Overview", icon: LayoutDashboard, pages: ["overview"] },
+  {
+    label: "Workspaces",
+    icon: Layers,
+    pages: ["clients", "projects", "tasks"],
+  },
+  {
+    label: "Business",
+    icon: BriefcaseBusiness,
+    pages: ["payments", "calendar", "storage"],
+  },
+  { label: "Sales", icon: Megaphone, pages: ["leads", "outreach"] },
+];
+function MobileNavigation({ tab, go }) {
+  const current = groups.find((group) => group.pages.includes(tab));
+  return (
+    <>
+      {current.pages.length > 1 && (
+        <nav className="subpages" aria-label={current.label + " pages"}>
+          {current.pages.map((id) => (
+            <button
+              key={id}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => go(id)}
+            >
+              {nav[id][0]}
+            </button>
+          ))}
+        </nav>
+      )}
+      <nav className="bottom-tabs" aria-label="Main sections">
+        {groups.map((group) => {
+          const Icon = group.icon;
+          return (
+            <button
+              key={group.label}
+              aria-current={group === current ? "true" : undefined}
+              onClick={() => go(group.pages[0])}
+            >
+              <Icon aria-hidden="true" />
+              {group.label}
+            </button>
+          );
+        })}
+      </nav>
+    </>
+  );
+}
 const singular = {
   clients: "client",
   projects: "project",
@@ -591,6 +644,7 @@ function Workspace({
           ))}
         </nav>
         <div className="sidefoot">
+          <InstallApp />
           <button
             disabled={cloudStatus === "Saving\u2026"}
             onClick={
@@ -688,6 +742,7 @@ function Workspace({
             </button>
           )}
         </div>
+        <MobileNavigation tab={tab} go={go} />
         <main>
           {notice}
           {cloudStatus === "Refresh needed" && (

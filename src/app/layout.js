@@ -1,6 +1,13 @@
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
+export const viewport = { themeColor: "#0d1020", viewportFit: "cover" };
 export const metadata = {
+  icons: { apple: "/webmanager-180.png" },
+  appleWebApp: {
+    capable: true,
+    title: "WebManager",
+    statusBarStyle: "default",
+  },
   title: "WebManager • Client workspace",
   description: "Projects, tasks, payments and website renewals",
   robots: { index: false, follow: false },
