@@ -239,6 +239,14 @@ function Workspace({
   const [today, setToday] = useState(now);
   const searchBox = useRef(null);
   useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1041px)");
+    function closeDrawer() {
+      if (desktop.matches) menu(false);
+    }
+    desktop.addEventListener("change", closeDrawer);
+    return () => desktop.removeEventListener("change", closeDrawer);
+  }, []);
+  useEffect(() => {
     function key(e) {
       if (
         (e.metaKey || e.ctrlKey) &&
@@ -396,8 +404,8 @@ function Workspace({
         [r.contact, r.phone, r.email].filter(Boolean).join(" · ") ||
         "No contact details";
       tag = r.status;
-      extra =
-        db.projects.filter((x) => x.clientId === r.id).length + " projects";
+      const count = db.projects.filter((x) => x.clientId === r.id).length;
+      extra = count + (count === 1 ? " project" : " projects");
     }
     if (k === "projects") {
       detail = client(r.clientId).name + " · " + r.type;
@@ -491,6 +499,7 @@ function Workspace({
             onClick={() => edit("projects", { clientId: r.id })}
           >
             <Plus />
+            <span className="project-action-label">New project</span>
           </button>
         )}
       </div>
@@ -513,7 +522,9 @@ function Workspace({
               View all <ArrowRight />
             </button>
           ) : (
-            <small>{data.length} records</small>
+            <small>
+              {data.length} {data.length === 1 ? "record" : "records"}
+            </small>
           )}
         </header>
         {data.length ? (
@@ -551,9 +562,16 @@ function Workspace({
           onClick={() => menu(false)}
         />
       )}
-      <aside className={mobile ? "shown" : ""}>
+      <aside id="workspace-menu" className={mobile ? "shown" : ""}>
         <div className="brand">
           <span>W</span>WebManager
+          <button
+            className="mobile"
+            aria-label="Close menu"
+            onClick={() => menu(false)}
+          >
+            <X />
+          </button>
         </div>
         <nav>
           {Object.entries(nav).map(([id, [title, Icon]]) => (
@@ -612,6 +630,8 @@ function Workspace({
             className="mobile"
             onClick={() => menu(true)}
             aria-label="Open menu"
+            aria-expanded={mobile}
+            aria-controls="workspace-menu"
           >
             <Menu />
           </button>
