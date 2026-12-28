@@ -98,6 +98,7 @@ export default function Outreach({
 
   const [filter, filterBy] = useState("");
 
+  const [senderStatus, setSenderStatus] = useState("");
   const [origin, setOrigin] = useState("");
   function sourceType(l) {
     return /^(Google Maps|OpenStreetMap)/.test(l.source)
@@ -109,11 +110,11 @@ export default function Outreach({
 
   const [limit, show] = useState(30);
   const scrape = tab === "scraper";
+  const activeStatus = tab === "leads" ? filter : senderStatus;
   const matches = db.leads.filter(
     (l) =>
-      (tab !== "leads" ||
-        ((!filter || l.outcome === filter) &&
-          (!origin || origin === sourceType(l)))) &&
+      (!activeStatus || l.outcome === activeStatus) &&
+      (tab !== "leads" || !origin || origin === sourceType(l)) &&
       [l.name, l.phone, l.email, l.source, l.notes]
         .join(" ")
         .toLowerCase()
@@ -229,6 +230,7 @@ export default function Outreach({
           l.id === lead.id ? { ...l, ...changes } : l,
         ),
       });
+      if (senderStatus && changes.outcome !== senderStatus) pick("");
       tell("Contact updated.");
     });
   }
@@ -507,6 +509,7 @@ export default function Outreach({
                 <button
                   className="link"
                   onClick={() => {
+                    setSenderStatus("");
                     pick(l.id);
                     go("outreach");
                   }}
@@ -516,6 +519,7 @@ export default function Outreach({
                 <button
                   className="link"
                   onClick={() => {
+                    setSenderStatus("");
                     pick(l.id);
                     go("email");
                   }}
@@ -553,10 +557,28 @@ export default function Outreach({
           ) : (
             <>
               <label className="recipient-field">
+                Filter by status
+                <select
+                  value={senderStatus}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const status = e.target.value;
+                    setSenderStatus(status);
+                    if (!lead || (status && lead.outcome !== status)) pick("");
+                    tell("");
+                  }}
+                >
+                  <option value="">All statuses</option>
+                  {outcomes.map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="recipient-field">
                 Recipient
                 <select
                   value={lead?.id || ""}
-                  disabled={busy}
+                  disabled={busy || !matches.length}
                   onChange={(e) => {
                     pick(e.target.value);
                     tell("");
@@ -578,8 +600,8 @@ export default function Outreach({
               </label>
               {!matches.length && (
                 <p>
-                  {term
-                    ? "No contacts match the search."
+                  {term || senderStatus
+                    ? "No contacts match the current filters."
                     : "Add a contact in Contacts or import one in Scraper."}
                 </p>
               )}
