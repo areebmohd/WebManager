@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { extract } from "../src/lib/extract.js";
 import { draftLink, uniqueContacts, phoneNumber } from "../src/lib/leads.js";
-import { validate } from "../src/lib/work.js";
+import { validate, now, outreachStatus } from "../src/lib/work.js";
 import { clientChat } from "../src/lib/leads.js";
 test("CSV, vCard and HTML extraction normalise and deduplicate phone numbers", () => {
   const csv = extract(
@@ -28,10 +28,14 @@ test("CSV, vCard and HTML extraction normalise and deduplicate phone numbers", (
   assert.equal(phoneNumber("abc123"), "");
   assert.equal(phoneNumber("+44 207 123 4567"), "442071234567");
 });
-test("draft links require permission, a valid recipient and an eligible outcome", () => {
+test("draft links open a chat or prefilled message for eligible contacts", () => {
   const l = { phone: "9876543210", outcome: "New" };
-  assert.equal(draftLink(l, "Hello"), "");
-  l.consent = true;
+  assert.equal(draftLink(l, " "), "https://wa.me/919876543210");
+  assert.equal(draftLink({ ...l, phone: "bad" }, "Hello"), "");
+  assert.equal(
+    draftLink({ ...l, consent: false }, "Hello"),
+    "https://wa.me/919876543210?text=Hello",
+  );
   assert.equal(
     draftLink(l, "A & B"),
     "https://wa.me/919876543210?text=A%20%26%20B",
@@ -50,7 +54,7 @@ test("old backups open without leads and duplicate lead numbers are rejected", (
   assert.deepEqual(db.leads, []);
   const lead = { id: "lead", name: "Name", phone: "9876543210" };
   const saved = validate({ ...db, leads: [lead], template: "Hi {name}" });
-  assert.equal(saved.leads[0].consent, false);
+  assert.equal(saved.leads[0].outcome, "New");
   assert.equal("template" in saved, false);
   assert.equal(
     "templates" in validate({ ...saved, templates: [{ name: "old" }] }),
@@ -93,4 +97,16 @@ test("Maps filters website links, landlines and duplicates", () => {
     contactsFromCards(rows, "test", "listed").map((c) => c.name),
     ["Three"],
   );
+});
+
+test("sender and editor date only manual changes to Sent", () => {
+  const old = { phone: "9876543210", outcome: "Sent", sent: "2025-01-01" };
+  assert.equal(outreachStatus({}, "Sent", old.phone).sent, now());
+  assert.equal(outreachStatus(old, "Sent").sent, old.sent);
+  assert.equal(outreachStatus(old, "Replied").sent, old.sent);
+  assert.equal(outreachStatus({ ...old, outcome: "New" }, "Sent").sent, now());
+  assert.deepEqual(outreachStatus(old, "Interested", "9876543211"), {
+    outcome: "Interested",
+    sent: "",
+  });
 });

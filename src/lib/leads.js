@@ -48,15 +48,8 @@ export function uniqueContacts(rows, existing = []) {
   return result;
 }
 export function draftLink(lead, message) {
-  const phone = phoneNumber(lead.phone);
-  if (
-    !lead.consent ||
-    !phone ||
-    ["Do not contact", "Not interested"].includes(lead.outcome) ||
-    !message.trim()
-  )
-    return "";
-  return (
-    "https://wa.me/" + phone + "?text=" + encodeURIComponent(message.trim())
-  );
+  if (["Do not contact", "Not interested"].includes(lead.outcome)) return "";
+  const url = clientChat(lead.phone);
+  const text = message.trim();
+  return url && text ? url + "?text=" + encodeURIComponent(text) : url;
 }

@@ -1,4 +1,4 @@
-import { phoneNumber } from "../lib/leads";
+import { outcomes } from "../lib/leads";
 import { useEffect, useRef, useState } from "react";
 import { X, Trash2, ExternalLink } from "lucide-react";
 import {
@@ -7,6 +7,7 @@ import {
   types,
   money,
   balance,
+  outreachStatus,
   now,
   newId,
   cents,
@@ -67,13 +68,7 @@ export default function Editor({ item, db, save, close, edit }) {
     const data = Object.fromEntries(new FormData(e.target));
     const edited = { ...r, ...data, id: r.id || newId() };
     if (key === "leads") {
-      edited.consent =
-        data.consent === "on" &&
-        (!r.id || phoneNumber(r.phone) === phoneNumber(data.phone));
-      if (r.id && phoneNumber(r.phone) !== phoneNumber(data.phone)) {
-        edited.sent = "";
-        edited.outcome = "New";
-      }
+      Object.assign(edited, outreachStatus(r, data.outcome, data.phone));
       if (!r.id) edited.source = r.source || "Manual";
     }
     if (key === "tasks") edited.done = data.done === "on";
@@ -188,14 +183,7 @@ export default function Editor({ item, db, save, close, edit }) {
               {" "}
               {field("name", "Business or contact", "text", { required: true })}
               {field("phone", "Phone", "tel", { required: true })}
-              <label className="wide lead-check">
-                <input
-                  type="checkbox"
-                  name="consent"
-                  defaultChecked={r.consent}
-                />{" "}
-                This contact agreed to receive WhatsApp messages
-              </label>
+              {select("outcome", "Outreach status", outcomes, "New")}
             </>
           )}
           {key === "clients" && (

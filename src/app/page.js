@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ContactRound,
+  MapPin,
   Layers,
   BriefcaseBusiness,
   Megaphone,
@@ -52,7 +53,8 @@ const nav = {
   clients: ["Clients", Users],
   projects: ["Projects", FolderKanban],
   tasks: ["Tasks", ListChecks],
-  leads: ["Contact scraper", ContactRound],
+  leads: ["Contacts", ContactRound],
+  scraper: ["Contact scraper", MapPin],
   outreach: ["WhatsApp outreach", MessageCircle],
   payments: ["Payments", Wallet],
   calendar: ["Schedule", CalendarClock],
@@ -70,10 +72,10 @@ const groups = [
     icon: BriefcaseBusiness,
     pages: ["payments", "calendar", "storage"],
   },
-  { label: "Sales", icon: Megaphone, pages: ["leads", "outreach"] },
+  { label: "Sales", icon: Megaphone, pages: ["leads", "scraper", "outreach"] },
 ];
 const shortLabels = {
-  leads: "Contacts",
+  scraper: "Scraper",
   outreach: "WhatsApp",
   storage: "Backup",
 };
@@ -395,7 +397,8 @@ function Workspace({
     ],
     ["Open tasks", tasks.length, ListChecks, "tasks", "Open"],
   ];
-  const sales = ["leads", "outreach"].includes(tab);
+  const sales = ["leads", "scraper", "outreach"].includes(tab);
+  const searchable = tab !== "storage" && tab !== "scraper";
   const action = sales
     ? "leads"
     : singular[tab]
@@ -696,11 +699,11 @@ function Workspace({
           >
             <Menu />
           </button>
-          <div className={tab === "storage" ? "crumb no-search" : "crumb"}>
+          <div className={searchable ? "crumb" : "crumb no-search"}>
             <PanelLeft /> Workspace <ChevronRight />
             <b>{nav[tab][0]}</b>
           </div>
-          {tab !== "storage" && (
+          {searchable && (
             <div className="search" role="search">
               <label>
                 <Search aria-hidden="true" />
@@ -781,7 +784,9 @@ function Workspace({
                         },
                       )
                     : {
-                        leads: "Find businesses or import contacts to review.",
+                        leads: "Manage saved contacts and track replies.",
+                        scraper:
+                          "Find businesses or import contacts to review.",
                         outreach: "Personalise messages and track replies.",
                         clients: "Contacts, relationships and follow-ups",
                         projects: "Website delivery, pricing and maintenance",
@@ -794,7 +799,7 @@ function Workspace({
                       }[tab]}
               </p>
             </div>
-            {tab !== "storage" && tab !== "outreach" && (
+            {searchable && tab !== "outreach" && (
               <div className="add">
                 <button className="primary" onClick={() => edit(action)}>
                   <Plus />
@@ -887,7 +892,6 @@ function Workspace({
             </>
           ) : sales ? (
             <Outreach
-              key={tab}
               {...{
                 tab,
                 guest,

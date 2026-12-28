@@ -31,6 +31,13 @@ export const now = () => {
     .toISOString()
     .slice(0, 10);
 };
+export function outreachStatus(previous, outcome, phone = previous.phone) {
+  const changedNumber = phoneNumber(previous.phone) !== phoneNumber(phone);
+  if (outcome === "Sent" && (changedNumber || previous.outcome !== "Sent")) {
+    return { outcome, sent: now() };
+  }
+  return { outcome, sent: changedNumber ? "" : previous.sent || "" };
+}
 export const fmt = (d) =>
   d
     ? new Date(d + "T12:00:00").toLocaleDateString("en-IN", {
@@ -82,7 +89,7 @@ const schema = z.object({
           .refine((x) => !!phoneNumber(x), "Enter a valid phone number.")
           .transform(phoneNumber),
         source: optional,
-        consent: z.boolean().default(false),
+        consent: z.boolean().optional(),
         outcome: z.enum(outcomes).default("New"),
         sent: date,
       }),

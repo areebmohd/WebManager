@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { request } from "./Cloud";
 import { draftLink, uniqueContacts, outcomes, phoneNumber } from "../lib/leads";
-import { newId, now } from "../lib/work";
+import { newId, outreachStatus } from "../lib/work";
 
 function ContactNotes({ contact, dismiss }) {
   const dialog = useRef(null);
@@ -65,7 +65,15 @@ export default function Outreach({
   const scan = useRef(null);
   useEffect(() => () => scan.current?.abort(), []);
   const [busy, setBusy] = useState(false);
-  const [notice, tell] = useState("");
+  const [notices, setNotices] = useState({});
+  const notice = notices[tab];
+  function tell(message) {
+    setNotices((previous) => ({
+      ...previous,
+      [tab]:
+        typeof message === "function" ? message(previous[tab] || "") : message,
+    }));
+  }
   const [preview, review] = useState([]);
   const [selected, select] = useState([]);
 
@@ -81,11 +89,12 @@ export default function Outreach({
   }
 
   const [limit, show] = useState(30);
-  const scrape = tab === "leads";
+  const scrape = tab === "scraper";
   const matches = db.leads.filter(
     (l) =>
-      (!filter || l.outcome === filter) &&
-      (!origin || origin === sourceType(l)) &&
+      (tab !== "leads" ||
+        ((!filter || l.outcome === filter) &&
+          (!origin || origin === sourceType(l)))) &&
       [l.name, l.phone, l.source, l.notes]
         .join(" ")
         .toLowerCase()
@@ -180,7 +189,9 @@ export default function Outreach({
       await save({ ...db, leads: [...leads, ...db.leads] });
       review(preview.filter((l) => !selected.includes(l.phone)));
       select([]);
-      tell(leads.length + " saved. Confirm permission before messaging.");
+      filterBy("");
+      setOrigin("");
+      tell(leads.length + " saved to Contacts.");
     });
   }
   function update(changes) {
@@ -344,7 +355,53 @@ export default function Outreach({
           {scanning ? "Searching Google Maps..." : busy ? "Working…" : notice}
         </p>
       )}
-      {scrape ? (
+      {scrape && !!preview.length && (
+        <section className="contacts review-contacts">
+          <header>
+            <h2>Review contacts</h2>
+            <button className="link" onClick={() => review([])}>
+              Dismiss
+            </button>
+          </header>
+          <label className="lead-check">
+            <input
+              type="checkbox"
+              checked={preview.length === selected.length}
+              onChange={(e) =>
+                select(e.target.checked ? preview.map((l) => l.phone) : [])
+              }
+            />
+            Select all ({preview.length})
+          </label>
+          <div className="lead-list">
+            {preview.map((l) => (
+              <label className="lead-check" key={l.phone}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(l.phone)}
+                  onChange={(e) =>
+                    select(
+                      e.target.checked
+                        ? [...selected, l.phone]
+                        : selected.filter((p) => p !== l.phone),
+                    )
+                  }
+                />
+                {l.name} · +{l.phone} <small>{l.source}</small>
+              </label>
+            ))}
+          </div>
+          <button
+            className="primary"
+            disabled={busy || !selected.length}
+            onClick={add}
+          >
+            Save selected ({selected.length})
+          </button>
+        </section>
+      )}
+
+      {tab === "leads" && (
         <section className="contacts">
           <header>
             <h2>
@@ -374,52 +431,6 @@ export default function Outreach({
               </select>
             </div>
           </header>
-          {!!preview.length && (
-            <div className="review-contacts">
-              <header>
-                <h2>Review contacts</h2>
-                <button className="link" onClick={() => review([])}>
-                  Dismiss
-                </button>
-              </header>
-              <label className="lead-check">
-                <input
-                  type="checkbox"
-                  checked={preview.length === selected.length}
-                  onChange={(e) =>
-                    select(e.target.checked ? preview.map((l) => l.phone) : [])
-                  }
-                />
-                Select all ({preview.length})
-              </label>
-              <div className="lead-list">
-                {preview.map((l) => (
-                  <label className="lead-check" key={l.phone}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(l.phone)}
-                      onChange={(e) =>
-                        select(
-                          e.target.checked
-                            ? [...selected, l.phone]
-                            : selected.filter((p) => p !== l.phone),
-                        )
-                      }
-                    />
-                    {l.name} · +{l.phone} <small>{l.source}</small>
-                  </label>
-                ))}
-              </div>
-              <button
-                className="primary"
-                disabled={busy || !selected.length}
-                onClick={add}
-              >
-                Save selected ({selected.length})
-              </button>
-            </div>
-          )}
-
           {!matches.length && (
             <p>
               {guest
@@ -451,9 +462,6 @@ export default function Outreach({
               </div>
               <div>
                 <b>{l.outcome}</b>
-                <p>
-                  {l.consent ? "WhatsApp allowed" : "No WhatsApp permission"}
-                </p>
                 {l.sent && <p>Last sent {l.sent}</p>}
               </div>
               <div className="contact-actions">
@@ -486,7 +494,8 @@ export default function Outreach({
             </button>
           )}
         </section>
-      ) : (
+      )}
+      {tab === "outreach" && (
         <section className="template-panel">
           <h2>
             <MessageCircle />
@@ -520,7 +529,7 @@ export default function Outreach({
                 <p>
                   {term
                     ? "No contacts match the search."
-                    : "Save a contact on the scraper page to get started."}
+                    : "Add a contact in Contacts or import one in Scraper."}
                 </p>
               )}
             </>
@@ -555,47 +564,23 @@ export default function Outreach({
             </span>
           </p>
           {lead && (
-            <>
-              <label className="recipient-field">
-                Outreach status
-                <select
-                  disabled={busy}
-                  value={lead.outcome}
-                  onChange={(e) =>
-                    update({
-                      outcome: e.target.value,
-                      ...(e.target.value === "Sent" ? { sent: now() } : {}),
-                      ...(["Do not contact", "Not interested"].includes(
-                        e.target.value,
-                      )
-                        ? { consent: false }
-                        : {}),
-                    })
-                  }
-                >
-                  {outcomes.map((o) => (
-                    <option key={o}>{o}</option>
-                  ))}
-                </select>
-              </label>
-              {!["Do not contact", "Not interested"].includes(lead.outcome) && (
-                <label className="lead-check">
-                  <input
-                    type="checkbox"
-                    checked={lead.consent}
-                    disabled={busy}
-                    onChange={(e) => update({ consent: e.target.checked })}
-                  />
-                  Agreed to receive WhatsApp messages
-                </label>
-              )}
-            </>
+            <label className="recipient-field">
+              Outreach status
+              <select
+                disabled={busy}
+                value={lead.outcome}
+                onChange={(e) => update(outreachStatus(lead, e.target.value))}
+              >
+                {outcomes.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            </label>
           )}
-
-          {link && !busy ? (
-            <>
+          {!busy &&
+            (link ? (
               <a
-                className="primary whatsapp"
+                className="primary whatsapp recipient-field"
                 href={link}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -603,21 +588,13 @@ export default function Outreach({
                 <MessageCircle />
                 Open WhatsApp
               </a>
-              <p>Send in WhatsApp, then mark the message as sent.</p>
-              <button
-                className="secondary"
-                onClick={() => update({ outcome: "Sent", sent: now() })}
-              >
-                Mark sent
-              </button>
-            </>
-          ) : (
-            <p>
-              {lead
-                ? "Enter a message and check permission and contact status."
-                : "Select a recipient to open WhatsApp."}
-            </p>
-          )}
+            ) : (
+              <p>
+                {lead
+                  ? "WhatsApp is unavailable for this contact status."
+                  : "Select a recipient to open WhatsApp."}
+              </p>
+            ))}
         </section>
       )}
     </div>
