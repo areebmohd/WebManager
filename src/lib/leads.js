@@ -15,6 +15,7 @@ export const outcomes = [
   "Sent",
   "Replied",
   "Interested",
+  "Not on WhatsApp",
   "Not interested",
   "Do not contact",
 ];
@@ -76,8 +77,11 @@ export function emailLink(lead, subject, message) {
   }).toString();
   return url.href;
 }
+export function canWhatsApp(lead) {
+  return canContact(lead) && lead.outcome !== "Not on WhatsApp";
+}
 export function draftLink(lead, message) {
-  if (!canContact(lead)) return "";
+  if (!canWhatsApp(lead)) return "";
   const url = clientChat(lead.phone);
   const text = message.trim();
   return url && text ? url + "?text=" + encodeURIComponent(text) : url;

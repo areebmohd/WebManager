@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import {
-  ContactRound,
+  Pencil,
   Mail,
   MapPin,
   FileUp,
@@ -14,6 +14,7 @@ import {
   contactKey,
   emailLink,
   canContact,
+  canWhatsApp,
   draftLink,
   uniqueContacts,
   outcomes,
@@ -161,9 +162,9 @@ export default function Outreach({
       !rows.length
         ? "No phone numbers or emails found. Try another category or file."
         : !fresh.length
-          ? "No new numbers. Matches were duplicates or invalid."
+          ? "No new contacts. Matches were duplicates or invalid."
           : fresh.length +
-            " new numbers found. " +
+            " new contacts found. " +
             (fresh.length > 200
               ? "Review the first 200 and import again for the rest."
               : "Choose which contacts to save."),
@@ -275,7 +276,7 @@ export default function Outreach({
           <section>
             <h2>
               <MapPin />
-              Contact scraper
+              Scraper
             </h2>
             <form onSubmit={lookup}>
               <label>
@@ -353,8 +354,8 @@ export default function Outreach({
               )}
             </form>
             <p>
-              Checks public listing cards for Indian mobile numbers. Review each
-              match before saving.
+              Checks listings for Indian mobile numbers and public emails.
+              Review each match before saving.
             </p>
           </section>
           <section>
@@ -380,8 +381,9 @@ export default function Outreach({
               />
             )}
             <p>
-              Use Name and Phone or Email columns for CSV. Indian numbers
-              default to +91. Include + and the country code for other numbers.
+              CSV accepts Name, Phone and Email. Include either or both contact
+              details. Indian numbers default to +91. Include + and the country
+              code for other numbers.
             </p>
           </section>
         </div>
@@ -439,11 +441,10 @@ export default function Outreach({
       )}
 
       {tab === "leads" && (
-        <section className="contacts">
+        <section className="contacts directory">
           <header>
             <h2>
-              <ContactRound />
-              Contacts ({matches.length})
+              Contacts <span className="contact-count">{matches.length}</span>
             </h2>
             <div className="contact-filters">
               <select
@@ -477,66 +478,113 @@ export default function Outreach({
                   : "Saved contacts from scans and imports will appear here."}
             </p>
           )}
-          {matches.slice(0, limit).map((l) => (
-            <article className="contact-row" key={l.id}>
-              <div>
-                <b>{l.name}</b>
-                {l.phone && <p>+{l.phone}</p>}
-                {l.email && <p className="contact-email">{l.email}</p>}
-                {l.notes?.trim() && (
-                  <button
-                    type="button"
-                    className="link view-notes"
-                    aria-haspopup="dialog"
-                    onClick={() => setNotesId(l.id)}
-                  >
-                    View notes
-                  </button>
-                )}
-              </div>
-              <div>
-                <small>{sourceType(l)}</small>
-                <p>{l.source}</p>
-              </div>
-              <div>
-                <b>{l.outcome}</b>
-                {l.sent && <p>Last sent {l.sent}</p>}
-              </div>
-              <div className="contact-actions">
-                <button className="link" onClick={() => edit("leads", l)}>
-                  Edit
-                </button>
-                <button
-                  className="link"
-                  onClick={() => {
-                    setSenderStatus("");
-                    pick(l.id);
-                    go("outreach");
-                  }}
-                >
-                  WhatsApp
-                </button>
-                <button
-                  className="link"
-                  onClick={() => {
-                    setSenderStatus("");
-                    pick(l.id);
-                    go("email");
-                  }}
-                >
-                  Email
-                </button>
-                <button
-                  className="link"
-                  disabled={busy}
-                  onClick={() => convert(l)}
-                >
-                  <UserPlus />
-                  Convert to client
-                </button>
-              </div>
-            </article>
-          ))}
+          {!!matches.length && (
+            <table className="contact-table" aria-label="Contacts">
+              <thead>
+                <tr>
+                  {[
+                    "Name",
+                    "Contact details",
+                    "Source",
+                    "Status",
+                    "Actions",
+                  ].map((title) => (
+                    <th key={title} scope="col">
+                      {title}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {matches.slice(0, limit).map((l) => (
+                  <tr className="contact-row" key={l.id}>
+                    <td className="contact-name">
+                      <b>{l.name}</b>
+                      {l.notes?.trim() && (
+                        <button
+                          type="button"
+                          className="link view-notes"
+                          aria-haspopup="dialog"
+                          onClick={() => setNotesId(l.id)}
+                        >
+                          View notes
+                        </button>
+                      )}
+                    </td>
+                    <td className="contact-reach">
+                      <p>{l.phone ? "+" + l.phone : "No phone"}</p>
+                      <p>
+                        {l.email ? (
+                          <>
+                            {l.email.split("@")[0]}
+                            <wbr />@{l.email.split("@")[1]}
+                          </>
+                        ) : (
+                          "No email"
+                        )}
+                      </p>
+                    </td>
+                    <td className="contact-source">
+                      <small>{sourceType(l)}</small>
+                      {l.source && l.source !== sourceType(l) && (
+                        <p>{l.source}</p>
+                      )}
+                    </td>
+                    <td className="contact-status">
+                      <small>{l.outcome}</small>
+                      {l.sent && <p>Last sent {l.sent}</p>}
+                    </td>
+                    <td>
+                      <div className="contact-actions">
+                        <button
+                          title="Edit contact"
+                          aria-label="Edit"
+                          onClick={() => edit("leads", l)}
+                        >
+                          <Pencil />
+                        </button>
+                        <button
+                          className="chat-action"
+                          title="WhatsApp"
+                          aria-label="WhatsApp"
+                          disabled={!canWhatsApp(l)}
+                          onClick={() => {
+                            setSenderStatus("");
+                            pick(l.id);
+                            go("outreach");
+                          }}
+                        >
+                          <MessageCircle />
+                          <span>WhatsApp</span>
+                        </button>
+                        <button
+                          title="Email"
+                          aria-label="Email"
+                          onClick={() => {
+                            setSenderStatus("");
+                            pick(l.id);
+                            go("email");
+                          }}
+                        >
+                          <Mail />
+                          <span>Email</span>
+                        </button>
+                        <button
+                          title="Convert to client"
+                          aria-label="Convert to client"
+                          disabled={busy}
+                          onClick={() => convert(l)}
+                        >
+                          <UserPlus />
+                          <span>Convert to client</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           {matches.length > limit && (
             <button className="secondary" onClick={() => show(limit + 30)}>
               Show more
@@ -685,7 +733,7 @@ export default function Outreach({
               </a>
             ) : !lead ? (
               <p>Select a recipient to open {channel}.</p>
-            ) : !canContact(lead) ? (
+            ) : !(mailing ? canContact(lead) : canWhatsApp(lead)) ? (
               <p>{channel} is unavailable for this contact status.</p>
             ) : (
               <button

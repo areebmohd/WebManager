@@ -1,4 +1,4 @@
-import { websiteMatch, uniqueContacts } from "./leads.js";
+import { phoneNumber, websiteMatch, uniqueContacts } from "./leads.js";
 
 export function mapsQuery({
   city,
@@ -37,12 +37,14 @@ export function contactsFromCards(cards, query, website = "all") {
       .filter((c) => c.name && websiteMatch(website, c.website))
       .map((c) => ({
         ...c,
+        phone: /^91[6-9]\d{9}$/.test(phoneNumber(c.phone)) ? c.phone : "",
+        email: c.email || c.text?.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0],
         source:
           "Google Maps · " +
           query +
           (c.website ? " · Website listed" : " · No website listed"),
       })),
-  ).filter((c) => /^91[6-9]\d{9}$/.test(c.phone));
+  );
 }
 async function launch() {
   const { default: puppeteer } = await import("puppeteer-core");
@@ -85,20 +87,31 @@ export async function scanMaps(options, signal) {
       signal?.throwIfAborted();
       const { items, done } = await page.evaluate((scroll) => {
         const feed = document.querySelector('[role="feed"]');
+        const details = (root) => ({
+          email: root
+            ?.querySelector('a[href^="mailto:"]')
+            ?.getAttribute("href")
+            ?.slice(7)
+            .split("?")[0],
+          text: root?.innerText,
+        });
         if (!feed) {
+          const info = details(document.querySelector('[role="main"]'));
           const tel = document.querySelector('[data-item-id^="phone:tel:"]');
           return {
-            items: tel
-              ? [
-                  {
-                    name: document.querySelector("h1")?.textContent,
-                    phone: tel.dataset.itemId.slice(10),
-                    website: !!document.querySelector(
-                      '[data-item-id="authority"]',
-                    ),
-                  },
-                ]
-              : [],
+            items:
+              tel || info.email || info.text?.includes("@")
+                ? [
+                    {
+                      name: document.querySelector("h1")?.textContent,
+                      phone: tel?.dataset.itemId.slice(10),
+                      ...info,
+                      website: !!document.querySelector(
+                        '[data-item-id="authority"]',
+                      ),
+                    },
+                  ]
+                : [],
             done: true,
           };
         }
@@ -117,6 +130,7 @@ export async function scanMaps(options, signal) {
                 link.getAttribute("aria-label") ||
                 card.querySelector(".qBF1Pd")?.textContent,
               phone: number,
+              ...details(card),
               website: [...card.querySelectorAll("a")].some((a) =>
                 /\bwebsite\b|visit site/i.test(
                   a.innerText + " " + a.getAttribute("aria-label"),

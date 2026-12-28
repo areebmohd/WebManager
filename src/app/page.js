@@ -55,12 +55,12 @@ const nav = {
   projects: ["Projects", FolderKanban],
   tasks: ["Tasks", ListChecks],
   leads: ["Contacts", ContactRound],
-  scraper: ["Contact scraper", MapPin],
-  outreach: ["WhatsApp outreach", MessageCircle],
+  scraper: ["Scraper", MapPin],
+  outreach: ["WhatsApp", MessageCircle],
   email: ["Email", Mail],
   payments: ["Payments", Wallet],
   calendar: ["Schedule", CalendarClock],
-  storage: ["Data & backup", Database],
+  storage: ["Backup", Database],
 };
 const groups = [
   { label: "Overview", icon: LayoutDashboard, pages: ["overview"] },
@@ -80,11 +80,6 @@ const groups = [
     pages: ["leads", "scraper", "outreach", "email"],
   },
 ];
-const shortLabels = {
-  scraper: "Scraper",
-  outreach: "WhatsApp",
-  storage: "Backup",
-};
 function MobileNavigation({ tab, go }) {
   const current = groups.find((group) => group.pages.includes(tab));
   return (
@@ -97,7 +92,7 @@ function MobileNavigation({ tab, go }) {
               aria-current={tab === id ? "page" : undefined}
               onClick={() => go(id)}
             >
-              {shortLabels[id] ?? nav[id][0]}
+              {nav[id][0]}
             </button>
           ))}
         </nav>

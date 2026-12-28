@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 import { Parser } from "htmlparser2";
-import { uniqueContacts } from "./leads.js";
+import { uniqueContacts, validEmail, phoneNumber } from "./leads.js";
 export function extract(text, filename) {
   const rows = [];
   function add(name, phone, email) {
@@ -29,15 +29,28 @@ export function extract(text, filename) {
       inHeading = false,
       hidden = 0,
       link = null;
+    const emails = new Set();
+    let start = 0;
+    function finishSection() {
+      const phones = rows.slice(start);
+      if (phones.length === 1 && emails.size === 1)
+        phones[0].email = [...emails][0];
+      else for (const email of emails) add(heading || title, "", email);
+      emails.clear();
+      start = rows.length;
+    }
     const parser = new Parser({
       onopentag(tag, attrs) {
         if (["script", "style", "noscript", "template"].includes(tag)) hidden++;
         if (hidden) return;
         if (tag === "title") inTitle = true;
         if (/^h[1-6]$/.test(tag)) {
+          finishSection();
           heading = "";
           inHeading = true;
         }
+        if (tag === "a" && /^mailto:/i.test(attrs.href))
+          emails.add(attrs.href.slice(7).split("?")[0]);
         if (tag === "a" && /^tel:/i.test(attrs.href))
           link = { phone: attrs.href, text: "" };
       },
@@ -45,6 +58,8 @@ export function extract(text, filename) {
         if (hidden) return;
         if (inTitle) title += t;
         if (inHeading) heading += t;
+        for (const email of t.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi) || [])
+          emails.add(email);
         if (link) link.text += t;
         else
           for (const [phone] of t.matchAll(
@@ -63,6 +78,7 @@ export function extract(text, filename) {
       },
     });
     parser.end(text);
+    finishSection();
   } else {
     const { data } = Papa.parse(text, { skipEmptyLines: "greedy" });
     const header = (data[0] || []).map((s) => s.trim().toLowerCase());
@@ -78,11 +94,19 @@ export function extract(text, filename) {
       /phone|mobile|whatsapp|^tel$/.test(s) && !/label|type/.test(s) ? [i] : [],
     );
     for (const row of data.slice(columns.length || email >= 0 ? 1 : 0)) {
-      if (columns.length)
-        for (const col of columns)
-          add(row[name < 0 ? 0 : name], row[col], row[email]);
-      else if (email >= 0) add(row[name], "", row[email]);
-      else add(row.length > 1 ? row[0] : "", row[1] || row[0]);
+      const address =
+        email >= 0 ? row[email] : !columns.length ? row.find(validEmail) : "";
+      const numbers = columns.length
+        ? columns.map((col) => row[col]).filter(phoneNumber)
+        : email < 0
+          ? row.filter(phoneNumber)
+          : [];
+      const label =
+        name >= 0
+          ? row[name]
+          : row.find((v) => !validEmail(v) && !phoneNumber(v));
+      for (const phone of numbers.length ? numbers : [""])
+        add(label, phone, address);
     }
   }
   return uniqueContacts(rows);

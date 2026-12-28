@@ -168,3 +168,48 @@ test("email-only contacts import, validate and survive backup round trips", () =
   assert.equal(csv[0].email, "office@example.org");
   assert.equal(csv[0].phone, "919876543210");
 });
+
+test("Not on WhatsApp blocks only the WhatsApp link and survives sync", () => {
+  const contact = {
+    id: "1",
+    name: "Centre",
+    phone: "9876543210",
+    email: "office@example.org",
+    outcome: "Not on WhatsApp",
+  };
+  const db = validate({
+    version: 2,
+    clients: [],
+    tasks: [],
+    payments: [],
+    projects: [],
+    leads: [contact],
+  });
+  assert.equal(draftLink(db.leads[0], "Hello"), "");
+  assert.ok(emailLink(db.leads[0], "Demo", "Hello"));
+});
+test("Maps and file imports retain phone and email when available", () => {
+  const rows = contactsFromCards(
+    [
+      { name: "Centre", phone: "9876543210", text: "Email office@example.org" },
+      { name: "Second", email: "other@example.org" },
+    ],
+    "test",
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].email, "office@example.org");
+  assert.equal(rows[1].phone, "");
+  for (const [file, content] of [
+    [
+      "a.html",
+      '<h2>Centre</h2><a href="tel:9876543210">Call</a><a href="mailto:office@example.org">Email</a>',
+    ],
+    ["b.csv", "Name,Phone,Mobile,Email\nCentre,,9876543210,office@example.org"],
+    ["c.csv", "Centre,9876543210,office@example.org"],
+  ]) {
+    const contacts = extract(content, file);
+    assert.equal(contacts.length, 1);
+    assert.equal(contacts[0].email, "office@example.org");
+    assert.equal(contacts[0].phone, "919876543210");
+  }
+});
