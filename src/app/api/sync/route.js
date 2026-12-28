@@ -24,9 +24,15 @@ export async function POST(request) {
     return reply({ error: "Invalid request." }, 403);
   const body = await request.json().catch(() => null);
   if (
-    !["login", "logout", "load", "save", "message", "directory"].includes(
-      body?.action,
-    )
+    ![
+      "login",
+      "logout",
+      "load",
+      "save",
+      "message",
+      "email",
+      "directory",
+    ].includes(body?.action)
   )
     return reply({ error: "Unknown operation." }, 400);
   if (!process.env.MONGODB_URI)
@@ -109,6 +115,23 @@ export async function POST(request) {
     }
     const backups = db.collection("webmanager_backups");
 
+    if (body.action === "email") {
+      const { subject, text } = body;
+      if (
+        typeof subject !== "string" ||
+        subject.length > 160 ||
+        /[\r\n]/.test(subject) ||
+        typeof text !== "string" ||
+        text.length > 1500
+      )
+        return reply({ error: "Invalid email template." }, 400);
+      await backups.updateOne(
+        { _id: "email" },
+        { $set: { subject, text } },
+        { upsert: true },
+      );
+      return reply({ ok: true });
+    }
     if (body.action === "message") {
       if (typeof body.text !== "string" || body.text.length > 1500)
         return reply({ error: "Invalid WhatsApp message." }, 400);
@@ -160,17 +183,21 @@ export async function POST(request) {
       }
       return reply({ revision: version + 1 });
     }
-    const [current, message] = await Promise.all([
+    const [current, message, email] = await Promise.all([
       backups.findOne({ _id: "owner" }),
       backups.findOne({ _id: "whatsapp" }, { projection: { text: 1 } }),
+      backups.findOne(
+        { _id: "email" },
+        { projection: { _id: 0, subject: 1, text: 1 } },
+      ),
     ]);
-    const draft = message?.text ?? "";
-    if (!current) return reply({ revision: 0, data: null, draft });
+    const drafts = { draft: message?.text ?? "", emailDraft: email };
+    if (!current) return reply({ revision: 0, data: null, ...drafts });
     const revision = current.revision ?? 1;
     return reply(
       body.revision === revision
-        ? { revision, draft }
-        : { draft, data: validate(current.data), revision },
+        ? { revision, ...drafts }
+        : { ...drafts, data: validate(current.data), revision },
     );
   } catch {
     return reply(

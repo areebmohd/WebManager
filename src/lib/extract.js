@@ -3,8 +3,8 @@ import { Parser } from "htmlparser2";
 import { uniqueContacts } from "./leads.js";
 export function extract(text, filename) {
   const rows = [];
-  function add(name, phone) {
-    rows.push({ name, phone, source: filename });
+  function add(name, phone, email) {
+    rows.push({ name, phone, email, source: filename });
   }
   if (/\.vcf$/i.test(filename) || /^BEGIN:VCARD/im.test(text)) {
     for (const card of text
@@ -12,10 +12,15 @@ export function extract(text, filename) {
       .split(/BEGIN:VCARD/i)
       .slice(1)) {
       const name = card.match(/^(?:FN|ORG)(?:;[^:\n]*)?:(.*)$/im)?.[1];
+      const email = card.match(
+        /^(?:item\d+\.)?EMAIL(?:;[^:\n]*)?:(.*)$/im,
+      )?.[1];
+      const start = rows.length;
       for (const [, phone] of card.matchAll(
         /^(?:item\d+\.)?TEL(?:;[^:\n]*)?:(.*)$/gim,
       ))
-        add(name, phone);
+        add(name, phone, email);
+      if (rows.length === start && email) add(name, "", email);
     }
   } else if (/\.html?$/i.test(filename)) {
     let title = "",
@@ -66,12 +71,17 @@ export function extract(text, filename) {
         s,
       ),
     );
+    const email = header.findIndex((s) =>
+      /^(e-?mail|email address|e-mail 1 - value)$/.test(s),
+    );
     const columns = header.flatMap((s, i) =>
       /phone|mobile|whatsapp|^tel$/.test(s) && !/label|type/.test(s) ? [i] : [],
     );
-    for (const row of data.slice(columns.length ? 1 : 0)) {
+    for (const row of data.slice(columns.length || email >= 0 ? 1 : 0)) {
       if (columns.length)
-        for (const col of columns) add(row[name < 0 ? 0 : name], row[col]);
+        for (const col of columns)
+          add(row[name < 0 ? 0 : name], row[col], row[email]);
+      else if (email >= 0) add(row[name], "", row[email]);
       else add(row.length > 1 ? row[0] : "", row[1] || row[0]);
     }
   }

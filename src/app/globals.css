@@ -1546,7 +1546,7 @@ form[inert] {
 }
 .chart select,
 .contact-filters select,
-.form-grid select:not([name="clientId"], [name="projectId"]) {
+.form-grid select:not([name="clientId"], [name="projectId"], [name="outcome"]) {
   field-sizing: content;
   max-width: 100%;
   width: auto;
@@ -2092,5 +2092,18 @@ form[inert] {
 @media (min-width: 621px) and (max-width: 820px) {
   .subpages {
     padding-inline: 3%;
+  }
+}
+
+.contact-row .contact-email {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 390px) {
+  .subpages:has(button:nth-child(4)) {
+    padding-inline: 1%;
+  }
+  .subpages:has(button:nth-child(4)) button {
+    font-size: 11px;
+    letter-spacing: -0.2px;
   }
 }

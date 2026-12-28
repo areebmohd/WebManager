@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { extract } from "../src/lib/extract.js";
 import { draftLink, uniqueContacts, phoneNumber } from "../src/lib/leads.js";
 import { validate, now, outreachStatus } from "../src/lib/work.js";
-import { clientChat } from "../src/lib/leads.js";
+import { clientChat, emailLink } from "../src/lib/leads.js";
 test("CSV, vCard and HTML extraction normalise and deduplicate phone numbers", () => {
   const csv = extract(
     'Name,Phone\n"School, East",9876543210\nDuplicate,+91 98765 43210',
@@ -109,4 +109,62 @@ test("sender and editor date only manual changes to Sent", () => {
     outcome: "Interested",
     sent: "",
   });
+});
+
+test("Gmail drafts encode a single eligible recipient, subject and message", () => {
+  const l = { email: "office+test@example.org", outcome: "New" };
+  const url = new URL(
+    emailLink(l, "Q & A", "Hello!\nhttps://example.com/?a=1&b=2"),
+  );
+  assert.equal(url.origin, "https://mail.google.com");
+  assert.equal(url.searchParams.get("to"), l.email);
+  assert.equal(url.searchParams.get("su"), "Q & A");
+  assert.equal(
+    url.searchParams.get("body"),
+    "Hello!\nhttps://example.com/?a=1&b=2",
+  );
+  for (const outcome of ["Not interested", "Do not contact"])
+    assert.equal(emailLink({ ...l, outcome }, "Hi", "Demo"), "");
+  for (const email of [
+    "",
+    "bad",
+    "a@b.co,c@d.org",
+    "a@b.co\nBcc: x@example.org",
+  ])
+    assert.equal(emailLink({ email }, "Hi", "Demo"), "");
+});
+test("email-only contacts import, validate and survive backup round trips", () => {
+  const rows = extract(
+    "Name,Email\nSchool,office@example.org\nGroup,team@example.org",
+    "list.csv",
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(
+    uniqueContacts(rows, [{ email: "OFFICE@example.org" }]).length,
+    1,
+  );
+  const db = {
+    version: 2,
+    clients: [],
+    projects: [],
+    payments: [],
+    tasks: [],
+    leads: rows.map((l, i) => ({ ...l, id: String(i) })),
+  };
+  assert.equal(validate(validate(db)).leads[1].email, "team@example.org");
+  assert.throws(() => validate({ ...db, leads: [{ id: "x", name: "Empty" }] }));
+  assert.throws(() =>
+    validate({ ...db, leads: [{ id: "x", name: "Invalid", email: "broken" }] }),
+  );
+  const v = extract(
+    "BEGIN:VCARD\r\nFN:School\r\nEMAIL;TYPE=WORK:office@example.org\r\nEND:VCARD",
+    "one.vcf",
+  );
+  assert.equal(v[0].email, "office@example.org");
+  const csv = extract(
+    "Name,Phone,Email\nSchool,9876543210,office@example.org",
+    "two.csv",
+  );
+  assert.equal(csv[0].email, "office@example.org");
+  assert.equal(csv[0].phone, "919876543210");
 });

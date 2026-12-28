@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ContactRound,
+  Mail,
   MapPin,
   Layers,
   BriefcaseBusiness,
@@ -56,6 +57,7 @@ const nav = {
   leads: ["Contacts", ContactRound],
   scraper: ["Contact scraper", MapPin],
   outreach: ["WhatsApp outreach", MessageCircle],
+  email: ["Email", Mail],
   payments: ["Payments", Wallet],
   calendar: ["Schedule", CalendarClock],
   storage: ["Data & backup", Database],
@@ -72,7 +74,11 @@ const groups = [
     icon: BriefcaseBusiness,
     pages: ["payments", "calendar", "storage"],
   },
-  { label: "Sales", icon: Megaphone, pages: ["leads", "scraper", "outreach"] },
+  {
+    label: "Sales",
+    icon: Megaphone,
+    pages: ["leads", "scraper", "outreach", "email"],
+  },
 ];
 const shortLabels = {
   scraper: "Scraper",
@@ -278,6 +284,8 @@ function Workspace({
   logout,
   savedDraft,
   saveDraft,
+  savedEmail,
+  saveEmail,
   status: cloudStatus,
   refresh,
   notice,
@@ -287,6 +295,14 @@ function Workspace({
     guest,
     savedDraft,
     saveDraft,
+  );
+  const email = useMessageDraft(
+    guest,
+    savedEmail ?? {
+      subject: "Student portal for {name}",
+      text: "Hello {name} team,\n\nI am Areeb, a developer in Aligarh. I built a portal where teachers can mark attendance and students can check their timetable, fees and results.\n\nWould you like a two-minute Hindi walkthrough by email?\n\nRegards,\nAreeb",
+    },
+    saveEmail,
   );
   const [leadId, pickLead] = useState("");
   const [tab, setTab] = useState("overview");
@@ -397,7 +413,7 @@ function Workspace({
     ],
     ["Open tasks", tasks.length, ListChecks, "tasks", "Open"],
   ];
-  const sales = ["leads", "scraper", "outreach"].includes(tab);
+  const sales = ["leads", "scraper", "outreach", "email"].includes(tab);
   const searchable = tab !== "storage" && tab !== "scraper";
   const action = sales
     ? "leads"
@@ -664,7 +680,12 @@ function Workspace({
                     signIn();
                   }
                 : async () => {
-                    if (await flush()) await logout();
+                    if (
+                      (await Promise.all([flush(), email.flush()])).every(
+                        Boolean,
+                      )
+                    )
+                      await logout();
                     else
                       warn(
                         "Message not saved. Check your connection and try signing out again.",
@@ -788,6 +809,8 @@ function Workspace({
                         scraper:
                           "Find businesses or import contacts to review.",
                         outreach: "Personalise messages and track replies.",
+                        email:
+                          "Prepare a personalised message and review it in Gmail.",
                         clients: "Contacts, relationships and follow-ups",
                         projects: "Website delivery, pricing and maintenance",
                         tasks: "Track work across your projects",
@@ -799,7 +822,7 @@ function Workspace({
                       }[tab]}
               </p>
             </div>
-            {searchable && tab !== "outreach" && (
+            {searchable && tab !== "outreach" && tab !== "email" && (
               <div className="add">
                 <button className="primary" onClick={() => edit(action)}>
                   <Plus />
@@ -905,6 +928,7 @@ function Workspace({
                 setDraft,
                 flush,
                 draftStatus,
+                email,
                 id: leadId,
                 pick: pickLead,
               }}

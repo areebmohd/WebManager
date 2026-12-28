@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import {
   ContactRound,
+  Mail,
   MapPin,
   FileUp,
   MessageCircle,
@@ -9,7 +10,15 @@ import {
   X,
 } from "lucide-react";
 import { request } from "./Cloud";
-import { draftLink, uniqueContacts, outcomes, phoneNumber } from "../lib/leads";
+import {
+  contactKey,
+  emailLink,
+  canContact,
+  draftLink,
+  uniqueContacts,
+  outcomes,
+  phoneNumber,
+} from "../lib/leads";
 import { newId, outreachStatus } from "../lib/work";
 
 function ContactNotes({ contact, dismiss }) {
@@ -44,10 +53,11 @@ function ContactNotes({ contact, dismiss }) {
 }
 
 export default function Outreach({
-  draft,
-  setDraft,
-  flush,
-  draftStatus,
+  draft: whatsapp,
+  setDraft: setWhatsapp,
+  flush: flushWhatsapp,
+  draftStatus: whatsappStatus,
+  email,
   id,
   pick,
   tab,
@@ -59,6 +69,15 @@ export default function Outreach({
   term,
   go,
 }) {
+  const mailing = tab === "email";
+  const channel = mailing ? "Gmail" : "WhatsApp";
+  const Icon = mailing ? Mail : MessageCircle;
+  const draft = mailing ? email.draft.text : whatsapp;
+  const setDraft = mailing
+    ? (text) => email.setDraft({ ...email.draft, text })
+    : setWhatsapp;
+  const flush = mailing ? email.flush : flushWhatsapp;
+  const draftStatus = mailing ? email.draftStatus : whatsappStatus;
   const [notesId, setNotesId] = useState(null);
   const notesContact = notesId && db.leads.find((l) => l.id === notesId);
   const [scanning, setScanning] = useState(false);
@@ -95,7 +114,7 @@ export default function Outreach({
       (tab !== "leads" ||
         ((!filter || l.outcome === filter) &&
           (!origin || origin === sourceType(l)))) &&
-      [l.name, l.phone, l.source, l.notes]
+      [l.name, l.phone, l.email, l.source, l.notes]
         .join(" ")
         .toLowerCase()
         .includes(term),
@@ -105,7 +124,15 @@ export default function Outreach({
     "{name}",
     () => lead?.name || "your contact",
   );
-  const link = lead && draftLink(lead, message);
+  const link =
+    lead &&
+    (mailing
+      ? emailLink(
+          lead,
+          email.draft.subject.replaceAll("{name}", () => lead.name),
+          message,
+        )
+      : draftLink(lead, message));
   async function run(job) {
     if (guest) return signIn();
     if (busy) return;
@@ -131,7 +158,7 @@ export default function Outreach({
     select([]);
     tell(
       !rows.length
-        ? "No phone numbers found. Try another category or file."
+        ? "No phone numbers or emails found. Try another category or file."
         : !fresh.length
           ? "No new numbers. Matches were duplicates or invalid."
           : fresh.length +
@@ -182,12 +209,12 @@ export default function Outreach({
   function add() {
     run(async () => {
       const leads = uniqueContacts(
-        preview.filter((l) => selected.includes(l.phone)),
+        preview.filter((l) => selected.includes(contactKey(l))),
         [...db.clients, ...db.leads],
       ).map((l) => ({ ...l, id: newId() }));
       if (!leads.length) throw Error("Select at least one new contact.");
       await save({ ...db, leads: [...leads, ...db.leads] });
-      review(preview.filter((l) => !selected.includes(l.phone)));
+      review(preview.filter((l) => !selected.includes(contactKey(l))));
       select([]);
       filterBy("");
       setOrigin("");
@@ -207,8 +234,14 @@ export default function Outreach({
   }
   function convert(lead) {
     run(async () => {
-      if (db.clients.some((c) => phoneNumber(c.phone) === lead.phone))
-        throw Error("This phone is already linked to a client.");
+      if (
+        db.clients.some(
+          (c) =>
+            (lead.phone && phoneNumber(c.phone) === lead.phone) ||
+            (lead.email && c.email?.toLowerCase() === lead.email.toLowerCase()),
+        )
+      )
+        throw Error("This contact is already linked to a client.");
       if (!confirm("Move " + lead.name + " to active clients?")) return;
       await save({
         ...db,
@@ -216,7 +249,8 @@ export default function Outreach({
           {
             id: newId(),
             name: lead.name,
-            phone: "+" + lead.phone,
+            phone: lead.phone ? "+" + lead.phone : "",
+            email: lead.email,
             status: "Active",
             notes: [lead.notes, lead.source, lead.outcome]
               .filter(Boolean)
@@ -344,8 +378,8 @@ export default function Outreach({
               />
             )}
             <p>
-              Use Name and Phone columns for CSV. Indian numbers default to +91.
-              Include + and the country code for other numbers.
+              Use Name and Phone or Email columns for CSV. Indian numbers
+              default to +91. Include + and the country code for other numbers.
             </p>
           </section>
         </div>
@@ -368,26 +402,27 @@ export default function Outreach({
               type="checkbox"
               checked={preview.length === selected.length}
               onChange={(e) =>
-                select(e.target.checked ? preview.map((l) => l.phone) : [])
+                select(e.target.checked ? preview.map(contactKey) : [])
               }
             />
             Select all ({preview.length})
           </label>
           <div className="lead-list">
             {preview.map((l) => (
-              <label className="lead-check" key={l.phone}>
+              <label className="lead-check" key={contactKey(l)}>
                 <input
                   type="checkbox"
-                  checked={selected.includes(l.phone)}
+                  checked={selected.includes(contactKey(l))}
                   onChange={(e) =>
                     select(
                       e.target.checked
-                        ? [...selected, l.phone]
-                        : selected.filter((p) => p !== l.phone),
+                        ? [...selected, contactKey(l)]
+                        : selected.filter((p) => p !== contactKey(l)),
                     )
                   }
                 />
-                {l.name} · +{l.phone} <small>{l.source}</small>
+                {l.name} · {l.phone && "+" + l.phone} {l.email}{" "}
+                <small>{l.source}</small>
               </label>
             ))}
           </div>
@@ -444,7 +479,8 @@ export default function Outreach({
             <article className="contact-row" key={l.id}>
               <div>
                 <b>{l.name}</b>
-                <p>+{l.phone}</p>
+                {l.phone && <p>+{l.phone}</p>}
+                {l.email && <p className="contact-email">{l.email}</p>}
                 {l.notes?.trim() && (
                   <button
                     type="button"
@@ -479,6 +515,15 @@ export default function Outreach({
                 </button>
                 <button
                   className="link"
+                  onClick={() => {
+                    pick(l.id);
+                    go("email");
+                  }}
+                >
+                  Email
+                </button>
+                <button
+                  className="link"
                   disabled={busy}
                   onClick={() => convert(l)}
                 >
@@ -495,11 +540,11 @@ export default function Outreach({
           )}
         </section>
       )}
-      {tab === "outreach" && (
+      {(tab === "outreach" || mailing) && (
         <section className="template-panel">
           <h2>
-            <MessageCircle />
-            WhatsApp sender
+            <Icon />
+            {mailing ? "Email" : "WhatsApp"} sender
           </h2>
           {guest ? (
             <button className="secondary recipient-field" onClick={signIn}>
@@ -520,7 +565,13 @@ export default function Outreach({
                   <option value="">Choose a contact</option>
                   {matches.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.name} (+{l.phone})
+                      {l.name} (
+                      {mailing
+                        ? l.email || "No email"
+                        : l.phone
+                          ? "+" + l.phone
+                          : "No phone"}
+                      )
                     </option>
                   ))}
                 </select>
@@ -534,12 +585,30 @@ export default function Outreach({
               )}
             </>
           )}
+          {mailing && (
+            <label>
+              Subject
+              <input
+                maxLength={160}
+                value={email.draft.subject}
+                onChange={(e) =>
+                  email.setDraft({ ...email.draft, subject: e.target.value })
+                }
+                onBlur={() => flush()}
+                placeholder="Email subject"
+              />
+            </label>
+          )}
           <label>
             Message template
             <textarea
               rows={6}
               maxLength={1500}
-              placeholder="Type your WhatsApp message here"
+              placeholder={
+                mailing
+                  ? "Type your email here"
+                  : "Type your WhatsApp message here"
+              }
               value={draft}
               onBlur={() => flush()}
               onChange={(e) => setDraft(e.target.value)}
@@ -580,20 +649,29 @@ export default function Outreach({
           {!busy &&
             (link ? (
               <a
-                className="primary whatsapp recipient-field"
+                className={
+                  mailing
+                    ? "primary recipient-field"
+                    : "primary whatsapp recipient-field"
+                }
                 href={link}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <MessageCircle />
-                Open WhatsApp
+                <Icon />
+                Open {channel}
               </a>
+            ) : !lead ? (
+              <p>Select a recipient to open {channel}.</p>
+            ) : !canContact(lead) ? (
+              <p>{channel} is unavailable for this contact status.</p>
             ) : (
-              <p>
-                {lead
-                  ? "WhatsApp is unavailable for this contact status."
-                  : "Select a recipient to open WhatsApp."}
-              </p>
+              <button
+                className="secondary recipient-field"
+                onClick={() => edit("leads", lead)}
+              >
+                Add {mailing ? "email address" : "phone number"}
+              </button>
             ))}
         </section>
       )}

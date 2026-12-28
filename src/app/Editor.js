@@ -86,7 +86,7 @@ export default function Editor({ item, db, save, close, edit }) {
     <Field {...{ name, label, type }} value={r[name]} {...props} />
   );
   const select = (name, label, values, initial) => (
-    <label>
+    <label className={name === "outcome" ? "wide recipient-field" : undefined}>
       {label}
       <select name={name} defaultValue={r[name] || initial}>
         {options(values)}
@@ -182,7 +182,16 @@ export default function Editor({ item, db, save, close, edit }) {
             <>
               {" "}
               {field("name", "Business or contact", "text", { required: true })}
-              {field("phone", "Phone", "tel", { required: true })}
+              {field("phone", "Phone", "tel")}
+              <label className="wide">
+                Email
+                <input
+                  type="email"
+                  name="email"
+                  defaultValue={r.email || ""}
+                  maxLength={254}
+                />
+              </label>
               {select("outcome", "Outreach status", outcomes, "New")}
             </>
           )}

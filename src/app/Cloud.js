@@ -7,7 +7,7 @@ export async function request(action, payload = {}, signal) {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-WebManager": "1" },
     body: JSON.stringify({ action, ...payload }),
-    keepalive: action === "message",
+    keepalive: action === "message" || action === "email",
     signal:
       signal || AbortSignal.timeout(action === "directory" ? 38000 : 20000),
   });
@@ -100,6 +100,7 @@ function Login({ close, login, busy, message }) {
 export default function CloudWorkspace({ Content }) {
   const [loginOpen, openLogin] = useState(false);
   const [savedDraft, setSavedDraft] = useState("");
+  const [savedEmail, setSavedEmail] = useState(null);
   const draftGeneration = useRef(0);
   const [store, setStore] = useState(null);
   const [status, setStatus] = useState("Opening workspace…");
@@ -114,8 +115,10 @@ export default function CloudWorkspace({ Content }) {
     try {
       const result = await request("load", { revision });
       if (run !== generation.current) return;
-      if (draftRun === draftGeneration.current)
+      if (draftRun === draftGeneration.current) {
         setSavedDraft(result.draft ?? "");
+        setSavedEmail(result.emailDraft ?? null);
+      }
       if (result.revision !== revision) {
         const db = result.data
           ? validate(result.data)
@@ -222,7 +225,15 @@ export default function CloudWorkspace({ Content }) {
     ++draftGeneration.current;
     setSavedDraft(text);
   }, []);
+  const saveEmail = useCallback(async (value) => {
+    ++draftGeneration.current;
+    await request("email", value);
+    ++draftGeneration.current;
+    setSavedEmail(value);
+  }, []);
   const props = {
+    savedEmail: store ? savedEmail : null,
+    saveEmail,
     savedDraft: store ? savedDraft : "",
     saveDraft,
     store: store || preview,

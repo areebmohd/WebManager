@@ -1,4 +1,4 @@
-import { phoneNumber, outcomes } from "./leads.js";
+import { phoneNumber, outcomes, validEmail, contactKey } from "./leads.js";
 import { z } from "zod";
 export const stages = [
   "Proposal",
@@ -82,17 +82,29 @@ const schema = z.object({
   version: z.literal(2),
   leads: z
     .array(
-      z.object({
-        ...base,
-        name: required,
-        phone: required
-          .refine((x) => !!phoneNumber(x), "Enter a valid phone number.")
-          .transform(phoneNumber),
-        source: optional,
-        consent: z.boolean().optional(),
-        outcome: z.enum(outcomes).default("New"),
-        sent: date,
-      }),
+      z
+        .object({
+          ...base,
+          name: required,
+          email: optional.refine(
+            (x) => !x || validEmail(x),
+            "Enter a valid email address.",
+          ),
+          phone: optional
+            .refine(
+              (x) => !x || !!phoneNumber(x),
+              "Enter a valid phone number.",
+            )
+            .transform(phoneNumber),
+          source: optional,
+          consent: z.boolean().optional(),
+          outcome: z.enum(outcomes).default("New"),
+          sent: date,
+        })
+        .refine(
+          (row) => row.phone || row.email,
+          "Enter a phone number or email address.",
+        ),
     )
     .default([]),
   clients: z.array(
@@ -150,8 +162,8 @@ export function validate(data) {
   for (const key of collections)
     if (new Set(db[key].map((x) => x.id)).size !== db[key].length)
       throw Error("Duplicate record ID.");
-  if (new Set(db.leads.map((l) => l.phone)).size !== db.leads.length)
-    throw Error("This number is already in your leads.");
+  if (new Set(db.leads.map(contactKey)).size !== db.leads.length)
+    throw Error("This number or email is already in your leads.");
   const clients = new Set(db.clients.map((x) => x.id)),
     projects = new Set(db.projects.map((x) => x.id));
   if (db.projects.some((p) => !clients.has(p.clientId)))
