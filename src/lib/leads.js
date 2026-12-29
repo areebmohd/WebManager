@@ -13,11 +13,9 @@ export function phoneNumber(raw) {
 export const outcomes = [
   "New",
   "Sent",
-  "Replied",
   "Interested",
-  "Not on WhatsApp",
   "Not interested",
-  "Do not contact",
+  "Not on WhatsApp",
 ];
 export function websiteMatch(filter, listed) {
   return (

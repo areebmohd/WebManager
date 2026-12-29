@@ -1,5 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import {
+  ContactRound,
+  Send,
+  ThumbsUp,
+  ThumbsDown,
+  MessageCircleOff,
   Pencil,
   Mail,
   MapPin,
@@ -21,6 +26,43 @@ import {
   phoneNumber,
 } from "../lib/leads";
 import { newId, outreachStatus } from "../lib/work";
+
+const statusIcons = {
+  "": ContactRound,
+  New: UserPlus,
+  Sent: Send,
+  Interested: ThumbsUp,
+  "Not interested": ThumbsDown,
+  "Not on WhatsApp": MessageCircleOff,
+};
+
+function ContactSummary({ contacts, filter, onFilter }) {
+  const counts = new Map(outcomes.map((status) => [status, 0]));
+  for (const { outcome } of contacts)
+    counts.set(outcome, counts.get(outcome) + 1);
+  return (
+    <div className="contact-summary" role="group" aria-label="Contact analysis">
+      {["", ...outcomes].map((status) => {
+        const Icon = statusIcons[status];
+        return (
+          <button
+            type="button"
+            key={status}
+            aria-pressed={filter === status}
+            data-status={status}
+            onClick={() => onFilter(status === filter ? "" : status)}
+          >
+            <span className="avatar" aria-hidden="true">
+              <Icon />
+            </span>
+            <span className="summary-label">{status || "Total contacts"}</span>
+            <strong>{status ? counts.get(status) : contacts.length}</strong>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function ContactNotes({ contact, dismiss }) {
   const dialog = useRef(null);
@@ -112,15 +154,17 @@ export default function Outreach({
   const [limit, show] = useState(30);
   const scrape = tab === "scraper";
   const activeStatus = tab === "leads" ? filter : senderStatus;
-  const matches = db.leads.filter(
+  const visibleContacts = db.leads.filter(
     (l) =>
-      (!activeStatus || l.outcome === activeStatus) &&
       (tab !== "leads" || !origin || origin === sourceType(l)) &&
       [l.name, l.phone, l.email, l.source, l.notes]
         .join(" ")
         .toLowerCase()
         .includes(term),
   );
+  const matches = activeStatus
+    ? visibleContacts.filter((l) => l.outcome === activeStatus)
+    : visibleContacts;
   const lead = matches.find((l) => l.id === id);
   const message = draft.replaceAll(
     "{name}",
@@ -440,6 +484,13 @@ export default function Outreach({
         </section>
       )}
 
+      {tab === "leads" && (
+        <ContactSummary
+          contacts={visibleContacts}
+          filter={filter}
+          onFilter={filterBy}
+        />
+      )}
       {tab === "leads" && (
         <section className="contacts directory">
           <header>

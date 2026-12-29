@@ -10,12 +10,11 @@ import {
   MessageCircle,
   LogIn,
   LogOut,
-  LayoutDashboard,
+  LayoutGrid,
   Users,
-  FolderKanban,
+  Folder,
   ListChecks,
   Wallet,
-  CalendarClock,
   Database,
   Search,
   Plus,
@@ -46,24 +45,24 @@ import { clientChat } from "../lib/leads";
 import useMessageDraft from "./useMessageDraft";
 import Editor from "./Editor";
 import CloudWorkspace from "./Cloud";
-import InstallApp from "./InstallApp";
+import useServiceWorker from "./InstallApp";
 import Storage from "./Storage";
 import Outreach from "./Outreach";
 const nav = {
-  overview: ["Overview", LayoutDashboard],
+  overview: ["Overview", LayoutGrid],
   clients: ["Clients", Users],
-  projects: ["Projects", FolderKanban],
+  projects: ["Projects", Folder],
   tasks: ["Tasks", ListChecks],
   leads: ["Contacts", ContactRound],
   scraper: ["Scraper", MapPin],
   outreach: ["WhatsApp", MessageCircle],
   email: ["Email", Mail],
   payments: ["Payments", Wallet],
-  calendar: ["Schedule", CalendarClock],
+  calendar: ["Schedule", Clock3],
   storage: ["Backup", Database],
 };
 const groups = [
-  { label: "Overview", icon: LayoutDashboard, pages: ["overview"] },
+  { label: "Overview", icon: LayoutGrid, pages: ["overview"] },
   {
     label: "Workspaces",
     icon: Layers,
@@ -285,6 +284,7 @@ function Workspace({
   refresh,
   notice,
 }) {
+  useServiceWorker();
   const db = store.db;
   const { draft, setDraft, flush, draftStatus } = useMessageDraft(
     guest,
@@ -398,7 +398,7 @@ function Workspace({
   );
   const metrics = [
     ["Total clients", db.clients.length, Users, "clients", ""],
-    ["Active projects", work.length, FolderKanban, "projects", "Active"],
+    ["Active projects", work.length, Folder, "projects", "Active"],
     [
       "Outstanding",
       money(sum(db.projects, (p) => balance(p, db.payments))),
@@ -665,7 +665,6 @@ function Workspace({
           ))}
         </nav>
         <div className="sidefoot">
-          <InstallApp />
           <button
             disabled={cloudStatus === "Saving\u2026"}
             onClick={
@@ -763,7 +762,7 @@ function Workspace({
               aria-label="Due now"
               onClick={() => go("calendar", "Due now")}
             >
-              <CalendarClock />
+              <Clock3 />
               {due.length > 0 && <i />}
             </button>
           )}

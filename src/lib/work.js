@@ -98,7 +98,12 @@ const schema = z.object({
             .transform(phoneNumber),
           source: optional,
           consent: z.boolean().optional(),
-          outcome: z.enum(outcomes).default("New"),
+          outcome: z.preprocess((value) => {
+            // Older workspaces and backups may still contain retired statuses.
+            if (value === "Replied") return "Sent";
+            if (value === "Do not contact") return "Not interested";
+            return value;
+          }, z.enum(outcomes).default("New")),
           sent: date,
         })
         .refine(

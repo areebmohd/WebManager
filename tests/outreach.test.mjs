@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { extract } from "../src/lib/extract.js";
 import { draftLink, uniqueContacts, phoneNumber } from "../src/lib/leads.js";
 import { validate, now, outreachStatus } from "../src/lib/work.js";
-import { clientChat, emailLink } from "../src/lib/leads.js";
+import { clientChat, emailLink, outcomes } from "../src/lib/leads.js";
 test("CSV, vCard and HTML extraction normalise and deduplicate phone numbers", () => {
   const csv = extract(
     'Name,Phone\n"School, East",9876543210\nDuplicate,+91 98765 43210',
@@ -212,4 +212,35 @@ test("Maps and file imports retain phone and email when available", () => {
     assert.equal(contacts[0].email, "office@example.org");
     assert.equal(contacts[0].phone, "919876543210");
   }
+});
+
+test("retired contact statuses load safely from previous backups", () => {
+  assert.deepEqual(outcomes, [
+    "New",
+    "Sent",
+    "Interested",
+    "Not interested",
+    "Not on WhatsApp",
+  ]);
+  const db = validate({
+    version: 2,
+    clients: [],
+    tasks: [],
+    projects: [],
+    payments: [],
+    leads: ["Replied", "Do not contact"].map((outcome, i) => ({
+      id: String(i),
+      name: "Contact",
+      phone: "987654321" + i,
+      email: "team@example.org",
+      outcome,
+      sent: "2026-12-22",
+    })),
+  });
+  assert.equal(db.leads[0].outcome, "Sent");
+  assert.equal(db.leads[0].sent, "2026-12-22");
+  assert.equal(db.leads[1].outcome, "Not interested");
+  assert.equal(draftLink(db.leads[1], "Hello"), "");
+  assert.equal(emailLink(db.leads[1], "Demo", "Hello"), "");
+  assert.deepEqual(validate(db), db);
 });
