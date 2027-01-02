@@ -2,7 +2,13 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 export const viewport = { themeColor: "#0d1020", viewportFit: "cover" };
 export const metadata = {
-  icons: { apple: "/webmanager-180.png" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+      { url: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+    ],
+    apple: "/webmanager-180.png",
+  },
   appleWebApp: {
     capable: true,
     title: "WebManager",
