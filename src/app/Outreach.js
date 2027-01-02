@@ -6,6 +6,7 @@ import {
   ThumbsDown,
   MessageCircleOff,
   Pencil,
+  Trash2,
   Mail,
   MapPin,
   FileUp,
@@ -19,6 +20,8 @@ import {
   contactKey,
   emailLink,
   canContact,
+  canDeleteContact,
+  canBulkDeleteContact,
   canWhatsApp,
   draftLink,
   uniqueContacts,
@@ -61,6 +64,134 @@ function ContactSummary({ contacts, filter, onFilter }) {
         );
       })}
     </div>
+  );
+}
+
+function DeleteContacts({ contacts, busy, onDelete, dismiss }) {
+  const dialog = useRef(null);
+  const single = contacts.length === 1;
+  const [checked, setChecked] = useState(
+    () => new Set(single ? [contacts[0].id] : []),
+  );
+  const [review, setReview] = useState(single);
+  const [error, setError] = useState("");
+  const selected = contacts.filter((c) => checked.has(c.id));
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+  async function submit() {
+    if (!review) {
+      setReview(true);
+      return;
+    }
+    setError("");
+    try {
+      await onDelete(selected);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="remove-contacts"
+      aria-labelledby="removal-title"
+      onKeyDown={(e) => e.stopPropagation()}
+      onCancel={(e) => {
+        if (busy) e.preventDefault();
+      }}
+      onClose={dismiss}
+    >
+      <header>
+        <h2 id="removal-title">
+          {review
+            ? single
+              ? "Delete contact?"
+              : "Delete " + selected.length + " contacts?"
+            : "Select contacts"}
+        </h2>
+        <button aria-label="Close" disabled={busy} onClick={dismiss}>
+          <X />
+        </button>
+      </header>
+      <div className="removal-body">
+        {review ? (
+          <p>
+            These contact details and notes will be permanently removed from
+            WebManager. This cannot be undone.
+          </p>
+        ) : (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={checked.size === contacts.length}
+              onChange={(e) =>
+                setChecked(
+                  new Set(e.target.checked ? contacts.map((c) => c.id) : []),
+                )
+              }
+            />
+            Select all eligible contacts ({contacts.length})
+          </label>
+        )}
+        <div className="removal-list" key={String(review)}>
+          {(review ? selected : contacts).map((c) => {
+            const Row = review ? "div" : "label";
+            return (
+              <Row className="removal-row" key={c.id}>
+                {!review && (
+                  <input
+                    type="checkbox"
+                    checked={checked.has(c.id)}
+                    onChange={() => {
+                      const next = new Set(checked);
+                      if (next.has(c.id)) next.delete(c.id);
+                      else next.add(c.id);
+                      setChecked(next);
+                    }}
+                  />
+                )}
+                <span>
+                  <b>{c.name}</b>
+                  <small>
+                    {[c.phone && "+" + c.phone, c.email]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </span>
+                <small>{c.outcome}</small>
+              </Row>
+            );
+          })}
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </div>
+      <footer>
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={() => {
+            if (review && !single) {
+              setReview(false);
+              setError("");
+            } else dismiss();
+          }}
+        >
+          {review && !single ? "Back" : "Cancel"}
+        </button>
+        <button
+          className={review ? "primary confirm-delete" : "primary"}
+          disabled={busy || !checked.size}
+          onClick={submit}
+        >
+          {busy
+            ? "Deleting…"
+            : review
+              ? "Delete"
+              : "Review (" + checked.size + ")"}
+        </button>
+      </footer>
+    </dialog>
   );
 }
 
@@ -121,6 +252,7 @@ export default function Outreach({
     : setWhatsapp;
   const flush = mailing ? email.flush : flushWhatsapp;
   const draftStatus = mailing ? email.draftStatus : whatsappStatus;
+  const [removing, setRemoving] = useState(null);
   const [notesId, setNotesId] = useState(null);
   const notesContact = notesId && db.leads.find((l) => l.id === notesId);
   const [scanning, setScanning] = useState(false);
@@ -144,6 +276,11 @@ export default function Outreach({
   const [senderStatus, setSenderStatus] = useState("");
   const [origin, setOrigin] = useState("");
   function sourceType(l) {
+    if (
+      l.source === "Stark Solutions" ||
+      l.notes?.includes("Stark Solutions \u2022")
+    )
+      return "Website";
     return /^(Google Maps|OpenStreetMap)/.test(l.source)
       ? "Scraped"
       : l.source === "Manual"
@@ -165,6 +302,18 @@ export default function Outreach({
   const matches = activeStatus
     ? visibleContacts.filter((l) => l.outcome === activeStatus)
     : visibleContacts;
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (tab !== "leads") return;
+    const tick = () => setClock(Date.now());
+    const timer = setInterval(tick, 30000);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, [tab]);
+  const deletable = matches.filter((row) => canBulkDeleteContact(row, clock));
   const lead = matches.find((l) => l.id === id);
   const message = draft.replaceAll(
     "{name}",
@@ -259,12 +408,22 @@ export default function Outreach({
         [...db.clients, ...db.leads],
       ).map((l) => ({ ...l, id: newId() }));
       if (!leads.length) throw Error("Select at least one new contact.");
-      await save({ ...db, leads: [...leads, ...db.leads] });
+      const skipped = await save(
+        { ...db, leads: [...leads, ...db.leads] },
+        { importContacts: true },
+      );
       review(preview.filter((l) => !selected.includes(contactKey(l))));
       select([]);
       filterBy("");
       setOrigin("");
-      tell(leads.length + " saved to Contacts.");
+      tell(
+        leads.length -
+          skipped +
+          " saved to Contacts." +
+          (skipped
+            ? " Previously deleted contacts skipped: " + skipped + "."
+            : ""),
+      );
     });
   }
   function update(changes) {
@@ -278,6 +437,34 @@ export default function Outreach({
       if (senderStatus && changes.outcome !== senderStatus) pick("");
       tell("Contact updated.");
     });
+  }
+  async function deleteContacts(rows) {
+    if (guest || busy || !rows.length) return;
+    const ids = new Set(rows.map((row) => row.id));
+    const current = db.leads.filter((row) => ids.has(row.id));
+    if (
+      current.length !== rows.length ||
+      current.some((row) => !rows.includes(row))
+    )
+      throw Error(
+        "Contacts changed. Close this window and review the current list.",
+      );
+    setBusy(true);
+    try {
+      await save(
+        { ...db, leads: db.leads.filter((row) => !ids.has(row.id)) },
+        { deletedLeadIds: [...ids], bulkDelete: removing.bulk },
+      );
+      if (ids.has(id)) pick("");
+      setRemoving(null);
+      tell(
+        rows.length === 1
+          ? "Contact deleted."
+          : rows.length + " contacts deleted.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   function convert(lead) {
     run(async () => {
@@ -312,6 +499,14 @@ export default function Outreach({
   }
   return (
     <div className="sales">
+      {tab === "leads" && !guest && removing && (
+        <DeleteContacts
+          contacts={removing.rows}
+          busy={busy}
+          onDelete={deleteContacts}
+          dismiss={() => setRemoving(null)}
+        />
+      )}
       {notesContact && (
         <ContactNotes contact={notesContact} dismiss={() => setNotesId(null)} />
       )}
@@ -494,9 +689,21 @@ export default function Outreach({
       {tab === "leads" && (
         <section className="contacts directory">
           <header>
-            <h2>
-              Contacts <span className="contact-count">{matches.length}</span>
-            </h2>
+            <div className="contact-title">
+              <h2>
+                Contacts <span className="contact-count">{matches.length}</span>
+              </h2>
+              {!guest && deletable.length > 0 && (
+                <button
+                  className="remove-many"
+                  disabled={busy}
+                  onClick={() => setRemoving({ rows: deletable, bulk: true })}
+                >
+                  <Trash2 />
+                  Delete contacts
+                </button>
+              )}
+            </div>
             <div className="contact-filters">
               <select
                 aria-label="Contact source"
@@ -504,7 +711,7 @@ export default function Outreach({
                 onChange={(e) => setOrigin(e.target.value)}
               >
                 <option value="">All sources</option>
-                {["Scraped", "Imported", "Manual"].map((x) => (
+                {["Website", "Scraped", "Imported", "Manual"].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>
@@ -629,6 +836,19 @@ export default function Outreach({
                           <UserPlus />
                           <span>Convert to client</span>
                         </button>
+                        {!guest && canDeleteContact(l) && (
+                          <button
+                            className="remove-one"
+                            title="Delete contact"
+                            aria-label={"Delete " + l.name}
+                            disabled={busy}
+                            onClick={() =>
+                              setRemoving({ rows: [l], bulk: false })
+                            }
+                          >
+                            <Trash2 />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

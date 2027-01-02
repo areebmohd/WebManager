@@ -1,3 +1,4 @@
+import { checkContactChanges, stampStatuses } from "@/lib/deletedContacts";
 import { googleMaps } from "@/lib/googleMaps";
 import { database } from "@/lib/mongodb";
 import { validate } from "@/lib/work";
@@ -157,11 +158,14 @@ export async function POST(request) {
       } catch {
         return reply({ error: "Invalid workspace." }, 400);
       }
+      let skippedIds = [];
+      let statusChanges;
       const version = body.revision;
       if (!Number.isSafeInteger(version) || version < 0)
         return reply({ error: "Invalid revision." }, 400);
       const saved = new Date();
       if (version === 0) {
+        statusChanges = stampStatuses(null, data.leads, saved.getTime());
         try {
           await backups.insertOne({ _id: "owner", revision: 1, data, saved });
         } catch (error) {
@@ -176,12 +180,35 @@ export async function POST(request) {
                 $or: [{ revision: 1 }, { revision: { $exists: false } }],
               }
             : { _id: "owner", revision: version };
+        const current = await backups.findOne(filter, {
+          projection: {
+            "data.leads.id": 1,
+            "data.leads.outcome": 1,
+            "data.leads.sent": 1,
+            "data.leads.statusSince": 1,
+            saved: 1,
+            "data.leads.phone": 1,
+            "data.leads.email": 1,
+            deletedContactKeys: 1,
+          },
+        });
+        if (!current) return conflict();
+        const checked = checkContactChanges(current, data.leads, body);
+        if (checked.error) return reply({ error: checked.error }, 422);
+        skippedIds = checked.skippedIds;
+        data.leads = checked.leads;
+        statusChanges = stampStatuses(current, data.leads, saved.getTime());
         const result = await backups.updateOne(filter, {
+          ...(checked.addedKeys.length
+            ? {
+                $addToSet: { deletedContactKeys: { $each: checked.addedKeys } },
+              }
+            : {}),
           $set: { data, saved, revision: version + 1 },
         });
         if (!result.matchedCount) return conflict();
       }
-      return reply({ revision: version + 1 });
+      return reply({ revision: version + 1, skippedIds, statusChanges });
     }
     const [current, message, email] = await Promise.all([
       backups.findOne({ _id: "owner" }),
@@ -194,11 +221,10 @@ export async function POST(request) {
     const drafts = { draft: message?.text ?? "", emailDraft: email };
     if (!current) return reply({ revision: 0, data: null, ...drafts });
     const revision = current.revision ?? 1;
-    return reply(
-      body.revision === revision
-        ? { revision, ...drafts }
-        : { ...drafts, data: validate(current.data), revision },
-    );
+    if (body.revision === revision) return reply({ revision, ...drafts });
+    const data = validate(current.data);
+    stampStatuses(current, data.leads);
+    return reply({ ...drafts, data, revision });
   } catch {
     return reply(
       { error: "MongoDB is unavailable. Check your connection and retry." },

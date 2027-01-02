@@ -60,6 +60,16 @@ export function uniqueContacts(rows, existing = []) {
   }
   return result;
 }
+export function canBulkDeleteContact(lead, time = Date.now()) {
+  if (lead.outcome === "Not interested") return true;
+  if (!["Sent", "Not on WhatsApp"].includes(lead.outcome)) return false;
+  return !!lead.statusSince && time - lead.statusSince >= 7 * 86400000;
+}
+
+export function canDeleteContact(lead) {
+  return !["New", "Interested"].includes(lead.outcome ?? "New");
+}
+
 export function canContact(lead) {
   return !["Do not contact", "Not interested"].includes(lead.outcome);
 }

@@ -348,11 +348,11 @@ function Workspace({
   useEffect(() => {
     lock(Boolean(item));
   }, [item, lock]);
-  async function save(data) {
+  async function save(data, options) {
     if (guest) return signIn();
     if (item && item.revision !== store.revision)
       throw Error("Changes arrived from another device. Reopen this record.");
-    await push(data);
+    return push(data, options);
   }
   function go(key, value = "") {
     setTab(key);

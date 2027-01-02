@@ -2106,7 +2106,7 @@ form[inert] {
   width: 17%;
 }
 .contact-table th:last-child {
-  width: 184px;
+  width: 226px;
   text-align: right;
   border-radius: 0 10px 10px 0;
 }
@@ -2224,7 +2224,7 @@ form[inert] {
   }
   .contact-actions {
     display: grid;
-    grid-template-columns: 44px 1fr 1fr 1.4fr;
+    grid-template-columns: 44px 1fr 1fr 1.4fr 44px;
     gap: 8px;
   }
   .contact-actions button {
@@ -2307,7 +2307,7 @@ form[inert] {
     grid-area: actions;
   }
   .contact-actions {
-    grid-template-columns: 44px 1.25fr 1fr 44px;
+    grid-template-columns: 44px 1.25fr 1fr 44px 44px;
     gap: 6px;
   }
   .contact-actions button {
@@ -2341,5 +2341,133 @@ form[inert] {
   .subpages:has(button:nth-child(4)) button {
     font-size: 11px;
     letter-spacing: -0.2px;
+  }
+}
+
+.contact-actions .remove-one,
+.contacts .remove-many {
+  color: #ff99ab;
+  background: #ff718512;
+}
+.contact-actions .remove-one:enabled:hover,
+.contacts .remove-many:hover {
+  background: #ff718522;
+  color: #ffb6c3;
+}
+.contacts .remove-many {
+  font-size: 13px;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.contacts .remove-many svg {
+  width: 16px;
+  height: 16px;
+}
+.contacts .contact-title,
+.remove-contacts header,
+.remove-contacts footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.contacts .contact-title {
+  flex-wrap: wrap;
+}
+@container (min-width: 641px) {
+  .contacts .contact-title {
+    display: contents;
+  }
+  .contacts .contact-filters {
+    margin-left: auto;
+  }
+  .contacts .remove-many {
+    order: 1;
+  }
+}
+.remove-contacts {
+  width: min(520px, 94vw);
+}
+.remove-contacts header {
+  justify-content: space-between;
+}
+.removal-body {
+  padding: 16px 22px;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.removal-body .check {
+  cursor: pointer;
+  color: var(--ink);
+}
+.contact-actions button[aria-label="Convert to client"]:last-child {
+  grid-column: span 2;
+}
+.removal-list {
+  padding-inline-end: 12px;
+  max-height: 42dvh;
+  overflow: auto;
+  margin-top: 14px;
+}
+.removal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+.removal-row + .removal-row {
+  border-top: 1px solid var(--line);
+}
+label.removal-row {
+  cursor: pointer;
+}
+.removal-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.removal-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.removal-row > small {
+  max-width: 32%;
+  text-align: right;
+}
+.removal-body [role="alert"] {
+  color: #ff99ab;
+}
+.remove-contacts .confirm-delete {
+  background: #bf294c;
+  color: white;
+}
+@container (max-width:640px) {
+  .contacts .contact-title {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+@container (max-width:320px) {
+  .contacts .remove-many {
+    margin-left: auto;
+    padding-inline: 8px;
+  }
+  .contacts .remove-many svg {
+    display: none;
+  }
+  .contact-actions {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .contact-actions button.chat-action span,
+  .contact-actions button[aria-label="Email"] span {
+    display: none;
+  }
+  .contact-actions button.chat-action svg,
+  .contact-actions button[aria-label="Email"] svg {
+    display: block;
   }
 }

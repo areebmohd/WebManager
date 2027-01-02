@@ -105,6 +105,7 @@ const schema = z.object({
             return value;
           }, z.enum(outcomes).default("New")),
           sent: date,
+          statusSince: z.number().int().positive().optional(),
         })
         .refine(
           (row) => row.phone || row.email,

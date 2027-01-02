@@ -191,22 +191,40 @@ export default function CloudWorkspace({ Content }) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [store, locked, refresh]);
-  async function save(data) {
+  async function save(
+    data,
+    { deletedLeadIds, importContacts, bulkDelete } = {},
+  ) {
     if (pending.current) throw Error("Wait for the previous save to finish.");
     const db = validate(data);
     generation.current++;
     pending.current = true;
     setStatus("Saving…");
     try {
-      const { revision } = await request("save", {
+      const {
+        revision,
+        skippedIds = [],
+        statusChanges = [],
+      } = await request("save", {
+        deletedLeadIds,
+        bulkDelete,
+        importContacts,
         data: db,
         revision: store.revision,
       });
+      const times = new Map(statusChanges);
+      for (const row of db.leads) {
+        if (times.has(row.id)) row.statusSince = times.get(row.id) ?? undefined;
+      }
+      const skipped = new Set(skippedIds);
+      if (skipped.size)
+        db.leads = db.leads.filter((row) => !skipped.has(row.id));
       setStore({ db, revision });
       setStatus("Synced");
       setMessage("");
+      return skipped.size;
     } catch (err) {
-      setStatus("Refresh needed");
+      setStatus(err.status === 422 ? "Synced" : "Refresh needed");
       if (err.status === 401) {
         setStore(null);
         lock(false);
